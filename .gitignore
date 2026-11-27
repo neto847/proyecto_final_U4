@@ -1,0 +1,10 @@
+node_modules/
+.env
+*.db
+firebase-cuenta.json
+google-services.json.bak
+local.properties
+.gradle/
+.idea/
+build/
+*.iml
