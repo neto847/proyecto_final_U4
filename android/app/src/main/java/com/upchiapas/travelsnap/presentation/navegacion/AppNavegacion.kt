@@ -10,17 +10,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.upchiapas.travelsnap.domain.model.Rol
 import com.upchiapas.travelsnap.presentation.contacto.PantallaContacto
-import com.upchiapas.travelsnap.presentation.guia.PantallaGuia
+import com.upchiapas.travelsnap.presentation.detalle.PantallaDetalleLugar
+import com.upchiapas.travelsnap.presentation.formulario.PantallaFormularioLugar
 import com.upchiapas.travelsnap.presentation.inicio.InicioUiState
 import com.upchiapas.travelsnap.presentation.inicio.InicioViewModel
 import com.upchiapas.travelsnap.presentation.login.PantallaLogin
+import com.upchiapas.travelsnap.presentation.lugares.PantallaListaLugares
 import com.upchiapas.travelsnap.presentation.registro.PantallaRegistro
-import com.upchiapas.travelsnap.presentation.viajero.PantallaViajero
 
 object Rutas {
     const val LOGIN = "login"
@@ -28,6 +31,11 @@ object Rutas {
     const val CONTACTO = "contacto"
     const val VIAJERO = "viajero"
     const val GUIA = "guia"
+    const val DETALLE = "detalle/{id}"
+    const val FORMULARIO = "formulario/{id}"
+
+    fun detalle(id: Int) = "detalle/$id"
+    fun formulario(id: Int) = "formulario/$id"
 }
 
 @Composable
@@ -60,6 +68,8 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
         }
     }
 
+    val argumentoId = listOf(navArgument("id") { type = NavType.IntType })
+
     NavHost(navController = navController, startDestination = destino) {
         composable(Rutas.LOGIN) {
             PantallaLogin(
@@ -73,17 +83,34 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
         composable(Rutas.CONTACTO) {
             PantallaContacto(onVolver = { navController.popBackStack() })
         }
-        composable(Rutas.VIAJERO) {
-            PantallaViajero(
-                onContacto = { navController.navigate(Rutas.CONTACTO) },
-                onCerrarSesion = viewModel::cerrarSesion
+
+        // Cada rol tiene su propio destino. Las dos usan la lista de lugares,
+        // pero el guia ve solo los suyos y puede crear nuevos.
+        composable(Rutas.VIAJERO) { PantallaPrincipal(navController, viewModel) }
+        composable(Rutas.GUIA) { PantallaPrincipal(navController, viewModel) }
+
+        composable(Rutas.DETALLE, arguments = argumentoId) {
+            PantallaDetalleLugar(
+                onVolver = { navController.popBackStack() },
+                onEditar = { id -> navController.navigate(Rutas.formulario(id)) }
             )
         }
-        composable(Rutas.GUIA) {
-            PantallaGuia(
-                onContacto = { navController.navigate(Rutas.CONTACTO) },
-                onCerrarSesion = viewModel::cerrarSesion
-            )
+        // id = 0 significa lugar nuevo
+        composable(Rutas.FORMULARIO, arguments = argumentoId) {
+            PantallaFormularioLugar(onVolver = { navController.popBackStack() })
         }
     }
+}
+
+@Composable
+private fun PantallaPrincipal(
+    navController: androidx.navigation.NavController,
+    viewModel: InicioViewModel
+) {
+    PantallaListaLugares(
+        onDetalle = { id -> navController.navigate(Rutas.detalle(id)) },
+        onNuevo = { navController.navigate(Rutas.formulario(0)) },
+        onContacto = { navController.navigate(Rutas.CONTACTO) },
+        onCerrarSesion = viewModel::cerrarSesion
+    )
 }
