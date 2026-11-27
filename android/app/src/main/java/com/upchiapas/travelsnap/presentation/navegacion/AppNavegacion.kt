@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,14 +14,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.upchiapas.travelsnap.domain.model.Rol
+import com.upchiapas.travelsnap.presentation.contacto.PantallaContacto
 import com.upchiapas.travelsnap.presentation.guia.PantallaGuia
 import com.upchiapas.travelsnap.presentation.inicio.InicioUiState
 import com.upchiapas.travelsnap.presentation.inicio.InicioViewModel
 import com.upchiapas.travelsnap.presentation.login.PantallaLogin
+import com.upchiapas.travelsnap.presentation.registro.PantallaRegistro
 import com.upchiapas.travelsnap.presentation.viajero.PantallaViajero
 
 object Rutas {
     const val LOGIN = "login"
+    const val REGISTRO = "registro"
+    const val CONTACTO = "contacto"
     const val VIAJERO = "viajero"
     const val GUIA = "guia"
 }
@@ -37,18 +42,48 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
         return
     }
 
-    // la pantalla inicial depende de si hay sesion y de que rol tiene
-    val inicio = when (val e = estado) {
-        is InicioUiState.ConSesion ->
-            if (e.rol == Rol.GUIA) Rutas.GUIA else Rutas.VIAJERO
+    // a donde debe estar el usuario segun su sesion
+    val destino = when (val e = estado) {
+        is InicioUiState.ConSesion -> if (e.rol == Rol.GUIA) Rutas.GUIA else Rutas.VIAJERO
         else -> Rutas.LOGIN
     }
 
     val navController = rememberNavController()
 
-    NavHost(navController = navController, startDestination = inicio) {
-        composable(Rutas.LOGIN) { PantallaLogin() }
-        composable(Rutas.VIAJERO) { PantallaViajero() }
-        composable(Rutas.GUIA) { PantallaGuia() }
+    // Si la sesion cambia (login, cerrar sesion o un 401) se navega solo.
+    // popUpTo limpia el historial, asi con Atras no se puede regresar.
+    LaunchedEffect(destino) {
+        if (navController.currentDestination?.route != destino) {
+            navController.navigate(destino) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+        }
+    }
+
+    NavHost(navController = navController, startDestination = destino) {
+        composable(Rutas.LOGIN) {
+            PantallaLogin(
+                onRegistro = { navController.navigate(Rutas.REGISTRO) },
+                onContacto = { navController.navigate(Rutas.CONTACTO) }
+            )
+        }
+        composable(Rutas.REGISTRO) {
+            PantallaRegistro(onVolver = { navController.popBackStack() })
+        }
+        composable(Rutas.CONTACTO) {
+            PantallaContacto(onVolver = { navController.popBackStack() })
+        }
+        composable(Rutas.VIAJERO) {
+            PantallaViajero(
+                onContacto = { navController.navigate(Rutas.CONTACTO) },
+                onCerrarSesion = viewModel::cerrarSesion
+            )
+        }
+        composable(Rutas.GUIA) {
+            PantallaGuia(
+                onContacto = { navController.navigate(Rutas.CONTACTO) },
+                onCerrarSesion = viewModel::cerrarSesion
+            )
+        }
     }
 }
