@@ -7,7 +7,9 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import javax.inject.Inject
 
-// Agrega "Authorization: Bearer <token>" a cada peticion si hay sesion
+// Agrega "Authorization: Bearer <token>" a cada peticion si hay sesion.
+// Si la API responde 401 con un token enviado, la sesion venció: se borra
+// y la app regresa sola al Login.
 class AuthInterceptor @Inject constructor(
     private val sesion: SesionRepository
 ) : Interceptor {
@@ -23,6 +25,11 @@ class AuthInterceptor @Inject constructor(
         } else {
             chain.request()
         }
-        return chain.proceed(peticion)
+
+        val respuesta = chain.proceed(peticion)
+        if (respuesta.code == 401 && token != null) {
+            runBlocking { sesion.limpiar() }
+        }
+        return respuesta
     }
 }

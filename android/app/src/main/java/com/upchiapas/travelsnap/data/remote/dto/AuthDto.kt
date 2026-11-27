@@ -33,6 +33,18 @@ data class LoginResponseDto(
 )
 
 @Serializable
+data class ContactoRequestDto(
+    val nombre: String,
+    val correo: String,
+    val mensaje: String
+)
+
+@Serializable
+data class MensajeDto(
+    val mensaje: String
+)
+
+@Serializable
 data class ErrorDto(
     val error: String
 )

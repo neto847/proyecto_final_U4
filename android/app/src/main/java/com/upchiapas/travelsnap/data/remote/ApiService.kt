@@ -1,6 +1,8 @@
 package com.upchiapas.travelsnap.data.remote
 
+import com.upchiapas.travelsnap.data.remote.dto.ContactoRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.LoginRequestDto
+import com.upchiapas.travelsnap.data.remote.dto.MensajeDto
 import com.upchiapas.travelsnap.data.remote.dto.LoginResponseDto
 import com.upchiapas.travelsnap.data.remote.dto.RegistroRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.UsuarioDto
@@ -16,6 +18,9 @@ interface ApiService {
 
     @POST("auth/register")
     suspend fun registrar(@Body datos: RegistroRequestDto): UsuarioDto
+
+    @POST("contact")
+    suspend fun contacto(@Body datos: ContactoRequestDto): MensajeDto
 
     @GET("users/me")
     suspend fun miPerfil(): UsuarioDto
