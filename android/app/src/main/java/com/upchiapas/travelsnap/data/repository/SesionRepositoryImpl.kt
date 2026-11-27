@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.upchiapas.travelsnap.domain.model.Rol
@@ -24,15 +25,19 @@ class SesionRepositoryImpl @Inject constructor(
 
     private val claveToken = stringPreferencesKey("token")
     private val claveRol = stringPreferencesKey("rol")
+    private val claveUsuarioId = intPreferencesKey("usuario_id")
 
     override val token: Flow<String?> = context.dataStore.data.map { it[claveToken] }
 
     override val rol: Flow<Rol?> = context.dataStore.data.map { Rol.desdeTexto(it[claveRol]) }
 
-    override suspend fun guardar(token: String, rol: Rol) {
+    override val usuarioId: Flow<Int?> = context.dataStore.data.map { it[claveUsuarioId] }
+
+    override suspend fun guardar(token: String, rol: Rol, usuarioId: Int) {
         context.dataStore.edit {
             it[claveToken] = token
             it[claveRol] = rol.texto
+            it[claveUsuarioId] = usuarioId
         }
     }
 

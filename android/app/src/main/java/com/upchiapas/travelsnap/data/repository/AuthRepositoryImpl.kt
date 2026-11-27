@@ -1,5 +1,6 @@
 package com.upchiapas.travelsnap.data.repository
 
+import com.upchiapas.travelsnap.data.local.LugarDao
 import com.upchiapas.travelsnap.data.remote.ApiService
 import com.upchiapas.travelsnap.data.remote.dto.LoginRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.RegistroRequestDto
@@ -14,7 +15,8 @@ import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
     private val api: ApiService,
-    private val sesion: SesionRepository
+    private val sesion: SesionRepository,
+    private val lugarDao: LugarDao
 ) : AuthRepository {
 
     override suspend fun login(correo: String, password: String): Resultado<Usuario> {
@@ -22,8 +24,8 @@ class AuthRepositoryImpl @Inject constructor(
         return when (r) {
             is Resultado.Exito -> {
                 val usuario = r.dato.usuario.toDomain()
-                // guardamos token y rol, asi la sesion sigue al reabrir la app
-                sesion.guardar(r.dato.token, usuario.rol)
+                // guardamos token, rol e id, asi la sesion sigue al reabrir la app
+                sesion.guardar(r.dato.token, usuario.rol, usuario.id)
                 Resultado.Exito(usuario)
             }
             is Resultado.Error -> r
@@ -42,5 +44,7 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun cerrarSesion() {
         sesion.limpiar()
+        // los lugares guardados en el telefono tambien se borran
+        lugarDao.borrarTodos()
     }
 }
