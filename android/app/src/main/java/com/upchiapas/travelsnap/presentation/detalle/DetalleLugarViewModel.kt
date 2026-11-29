@@ -8,7 +8,9 @@ import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.usecase.EliminarLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarUsuarioIdUseCase
+import com.upchiapas.travelsnap.presentation.UbicacionHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,17 +18,39 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import org.osmdroid.util.GeoPoint
+import java.net.URL
 import javax.inject.Inject
+
+data class ComentarioUi(
+    val id: Int,
+    val autor: String,
+    val texto: String
+)
 
 data class DetalleUiState(
     val lugar: Lugar? = null,
     val esDueno: Boolean = false,
+    val ubicacionActual: Pair<Double, Double>? = null,
+    val puntosRuta: List<GeoPoint> = emptyList(),
+    val distanciaTexto: String? = null,
+    val duracionTexto: String? = null,
+    val comentarios: List<ComentarioUi> = emptyList(),
+    val nuevoComentario: String = "",
     val eliminando: Boolean = false,
     val eliminado: Boolean = false,
     val error: String? = null
 )
 
 private data class EstadoLocal(
+    val ubicacionActual: Pair<Double, Double>? = null,
+    val puntosRuta: List<GeoPoint> = emptyList(),
+    val distanciaTexto: String? = null,
+    val duracionTexto: String? = null,
+    val comentarios: List<ComentarioUi> = emptyList(),
+    val nuevoComentario: String = "",
     val eliminando: Boolean = false,
     val eliminado: Boolean = false,
     val error: String? = null
@@ -37,12 +61,11 @@ class DetalleLugarViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observarLugar: ObservarLugarUseCase,
     observarUsuarioId: ObservarUsuarioIdUseCase,
-    private val eliminarLugar: EliminarLugarUseCase
+    private val eliminarLugar: EliminarLugarUseCase,
+    private val ubicacionHelper: UbicacionHelper
 ) : ViewModel() {
 
-    // el id llega como argumento de la navegacion
     private val lugarId: Int = checkNotNull(savedStateHandle["id"])
-
     private val local = MutableStateFlow(EstadoLocal())
 
     val uiState: StateFlow<DetalleUiState> = combine(
@@ -51,6 +74,12 @@ class DetalleLugarViewModel @Inject constructor(
         DetalleUiState(
             lugar = lugar,
             esDueno = lugar != null && lugar.guiaId == miId,
+            ubicacionActual = estado.ubicacionActual,
+            puntosRuta = estado.puntosRuta,
+            distanciaTexto = estado.distanciaTexto,
+            duracionTexto = estado.duracionTexto,
+            comentarios = estado.comentarios,
+            nuevoComentario = estado.nuevoComentario,
             eliminando = estado.eliminando,
             eliminado = estado.eliminado,
             error = estado.error
@@ -60,6 +89,83 @@ class DetalleLugarViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = DetalleUiState()
     )
+
+    fun calcularRutaHacia(destinoLat: Double, destinoLon: Double) {
+        viewModelScope.launch {
+            val origen = ubicacionHelper.obtenerUbicacionActual() ?: return@launch
+            local.update { it.copy(ubicacionActual = origen) }
+
+            val rutaCalculada = obtenerRutaOsrm(
+                origen.first, origen.second,
+                destinoLat, destinoLon
+            )
+            local.update {
+                it.copy(
+                    puntosRuta = rutaCalculada.first,
+                    distanciaTexto = rutaCalculada.second,
+                    duracionTexto = rutaCalculada.third
+                )
+            }
+        }
+    }
+
+    private suspend fun obtenerRutaOsrm(
+        lat1: Double, lon1: Double,
+        lat2: Double, lon2: Double
+    ): Triple<List<GeoPoint>, String, String?> = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://router.project-osrm.org/route/v1/driving/$lon1,$lat1;$lon2,$lat2?overview=full&geometries=geojson"
+            val respuesta = URL(url).readText()
+            val json = JSONObject(respuesta)
+            val rutas = json.getJSONArray("routes")
+            if (rutas.length() > 0) {
+                val ruta = rutas.getJSONObject(0)
+                val distanciaM = ruta.getDouble("distance").toFloat()
+                val duracionSeg = ruta.getDouble("duration")
+                val coords = ruta.getJSONObject("geometry").getJSONArray("coordinates")
+
+                val puntos = mutableListOf<GeoPoint>()
+                for (i in 0 until coords.length()) {
+                    val par = coords.getJSONArray(i)
+                    puntos.add(GeoPoint(par.getDouble(1), par.getDouble(0)))
+                }
+                val minutos = (duracionSeg / 60).toInt().coerceAtLeast(1)
+                return@withContext Triple(
+                    puntos,
+                    ubicacionHelper.formatearDistancia(distanciaM),
+                    "$minutos min"
+                )
+            }
+        } catch (_: Exception) {
+            // Respaldo linea directa si no hay conexion con OSRM
+        }
+        val distDirecta = ubicacionHelper.calcularDistanciaMetros(lat1, lon1, lat2, lon2)
+        Triple(
+            listOf(GeoPoint(lat1, lon1), GeoPoint(lat2, lon2)),
+            ubicacionHelper.formatearDistancia(distDirecta),
+            null
+        )
+    }
+
+    fun cambiarComentario(texto: String) {
+        local.update { it.copy(nuevoComentario = texto) }
+    }
+
+    fun publicarComentario() {
+        val texto = local.value.nuevoComentario.trim()
+        if (texto.isEmpty()) return
+        local.update {
+            val nuevo = ComentarioUi(
+                id = it.comentarios.size + 1,
+                autor = "Usuario",
+                texto = texto
+            )
+            it.copy(
+                comentarios = listOf(nuevo) + it.comentarios,
+                nuevoComentario = ""
+            )
+        }
+    }
 
     fun eliminar() {
         viewModelScope.launch {

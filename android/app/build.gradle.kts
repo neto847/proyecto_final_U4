@@ -82,4 +82,8 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Mapa y ubicacion GPS
+    implementation(libs.play.services.location)
+    implementation(libs.osmdroid.android)
 }

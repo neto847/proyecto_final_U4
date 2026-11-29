@@ -26,11 +26,10 @@ import com.upchiapas.travelsnap.presentation.lugares.PantallaListaLugares
 import com.upchiapas.travelsnap.presentation.registro.PantallaRegistro
 
 object Rutas {
+    const val EXPLORAR = "explorar"
     const val LOGIN = "login"
     const val REGISTRO = "registro"
     const val CONTACTO = "contacto"
-    const val VIAJERO = "viajero"
-    const val GUIA = "guia"
     const val DETALLE = "detalle/{id}"
     const val FORMULARIO = "formulario/{id}"
 
@@ -42,7 +41,6 @@ object Rutas {
 fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // mientras se lee la sesion guardada mostramos un circulo
     if (estado is InicioUiState.Cargando) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -50,27 +48,40 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
         return
     }
 
-    // a donde debe estar el usuario segun su sesion
-    val destino = when (val e = estado) {
-        is InicioUiState.ConSesion -> if (e.rol == Rol.GUIA) Rutas.GUIA else Rutas.VIAJERO
-        else -> Rutas.LOGIN
-    }
-
+    val rolActual: Rol? = (estado as? InicioUiState.ConSesion)?.rol
     val navController = rememberNavController()
 
-    // Si la sesion cambia (login, cerrar sesion o un 401) se navega solo.
-    // popUpTo limpia el historial, asi con Atras no se puede regresar.
-    LaunchedEffect(destino) {
-        if (navController.currentDestination?.route != destino) {
-            navController.navigate(destino) {
-                popUpTo(navController.graph.id) { inclusive = true }
+    // Si el usuario inicia sesion desde LOGIN o REGISTRO, regresa automatico al mapa
+    LaunchedEffect(estado) {
+        val rutaActual = navController.currentDestination?.route
+        if (estado is InicioUiState.ConSesion &&
+            (rutaActual == Rutas.LOGIN || rutaActual == Rutas.REGISTRO)
+        ) {
+            navController.navigate(Rutas.EXPLORAR) {
+                popUpTo(Rutas.EXPLORAR) { inclusive = true }
             }
         }
     }
 
     val argumentoId = listOf(navArgument("id") { type = NavType.IntType })
 
-    NavHost(navController = navController, startDestination = destino) {
+    NavHost(navController = navController, startDestination = Rutas.EXPLORAR) {
+        composable(Rutas.EXPLORAR) {
+            PantallaListaLugares(
+                rol = rolActual,
+                onDetalle = { id -> navController.navigate(Rutas.detalle(id)) },
+                onNuevo = {
+                    if (rolActual != null) {
+                        navController.navigate(Rutas.formulario(0))
+                    } else {
+                        navController.navigate(Rutas.LOGIN)
+                    }
+                },
+                onIrALogin = { navController.navigate(Rutas.LOGIN) },
+                onContacto = { navController.navigate(Rutas.CONTACTO) },
+                onCerrarSesion = viewModel::cerrarSesion
+            )
+        }
         composable(Rutas.LOGIN) {
             PantallaLogin(
                 onRegistro = { navController.navigate(Rutas.REGISTRO) },
@@ -83,34 +94,16 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
         composable(Rutas.CONTACTO) {
             PantallaContacto(onVolver = { navController.popBackStack() })
         }
-
-        // Cada rol tiene su propio destino. Las dos usan la lista de lugares,
-        // pero el guia ve solo los suyos y puede crear nuevos.
-        composable(Rutas.VIAJERO) { PantallaPrincipal(navController, viewModel) }
-        composable(Rutas.GUIA) { PantallaPrincipal(navController, viewModel) }
-
         composable(Rutas.DETALLE, arguments = argumentoId) {
             PantallaDetalleLugar(
+                rol = rolActual,
                 onVolver = { navController.popBackStack() },
-                onEditar = { id -> navController.navigate(Rutas.formulario(id)) }
+                onEditar = { id -> navController.navigate(Rutas.formulario(id)) },
+                onIrALogin = { navController.navigate(Rutas.LOGIN) }
             )
         }
-        // id = 0 significa lugar nuevo
         composable(Rutas.FORMULARIO, arguments = argumentoId) {
             PantallaFormularioLugar(onVolver = { navController.popBackStack() })
         }
     }
-}
-
-@Composable
-private fun PantallaPrincipal(
-    navController: androidx.navigation.NavController,
-    viewModel: InicioViewModel
-) {
-    PantallaListaLugares(
-        onDetalle = { id -> navController.navigate(Rutas.detalle(id)) },
-        onNuevo = { navController.navigate(Rutas.formulario(0)) },
-        onContacto = { navController.navigate(Rutas.CONTACTO) },
-        onCerrarSesion = viewModel::cerrarSesion
-    )
 }
