@@ -272,12 +272,19 @@ class ListaLugaresViewModel @Inject constructor(
     }
 
     fun actualizarUbicacion(centrar: Boolean = false) {
+        if (centrar && estadoInterno.value.ubicacionActual != null) {
+            estadoInterno.update { it.copy(centrarEnUsuarioTick = it.centrarEnUsuarioTick + 1) }
+        }
         viewModelScope.launch {
             val coords = ubicacionHelper.obtenerUbicacionActual()
             estadoInterno.update {
                 it.copy(
                     ubicacionActual = coords ?: it.ubicacionActual,
-                    centrarEnUsuarioTick = if (centrar) it.centrarEnUsuarioTick + 1 else it.centrarEnUsuarioTick
+                    centrarEnUsuarioTick = if (centrar && it.ubicacionActual == null && coords != null) {
+                        it.centrarEnUsuarioTick + 1
+                    } else {
+                        it.centrarEnUsuarioTick
+                    }
                 )
             }
         }

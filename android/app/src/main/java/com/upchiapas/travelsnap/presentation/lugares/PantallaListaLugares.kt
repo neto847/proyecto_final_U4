@@ -1,18 +1,20 @@
 package com.upchiapas.travelsnap.presentation.lugares
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,10 +73,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -88,21 +90,41 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upchiapas.travelsnap.domain.model.Rol
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import android.graphics.Color as AndroidColor
+
+private val AzulPrincipal = Color(0xFF2196F3)
+private val AzulAcento = Color(0xFF1A73E8)
+private val TextoOscuro = Color(0xFF37474F)
+private val BordeSutil = Color(0x18000000)
+
+private val ESTILO_MAPA_LIMPIO = XYTileSource(
+    "OSMFranceClean",
+    0,
+    19,
+    256,
+    ".png",
+    arrayOf(
+        "https://a.tile.openstreetmap.fr/osmfr/",
+        "https://b.tile.openstreetmap.fr/osmfr/",
+        "https://c.tile.openstreetmap.fr/osmfr/"
+    )
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +139,15 @@ fun PantallaListaLugares(
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val view = LocalView.current
     var mostrarPerfilSheet by remember { mutableStateOf(false) }
+
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+        }
+    }
 
     val permisoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -136,22 +166,22 @@ fun PantallaListaLugares(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1. MAPA PRINCIPAL A PANTALLA COMPLETA
+        // 1. Mapa principal
         MapaPrincipalFullScreen(
             lugares = estado.lugares,
             ubicacionActual = estado.ubicacionActual,
             centrarTick = estado.centrarEnUsuarioTick,
             lugarSeleccionadoId = estado.lugarSeleccionado?.lugar?.id,
             rutaActiva = estado.rutaActiva,
-            onPinClick = { id -> viewModel.seleccionarLugar(id) }
+            onPinClick = viewModel::seleccionarLugar
         )
 
-        // 2. HUD SUPERIOR FLOTANTE (Pildora Sugerencia | Cerca de ti + Avatar)
+        // 2. HUD superior flotante
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -159,17 +189,17 @@ fun PantallaListaLugares(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Spacer(modifier = Modifier.width(46.dp))
+                Spacer(modifier = Modifier.width(40.dp))
 
-                // Pildora central con contraste sobre el mapa
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                    shadowElevation = 6.dp
+                    color = Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, BordeSutil),
+                    shadowElevation = 4.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         PillTab(
                             texto = "Sugerencia",
@@ -184,37 +214,30 @@ fun PantallaListaLugares(
                     }
                 }
 
-                // Boton circular de Perfil / Iniciar sesion
                 Surface(
-                    onClick = {
-                        if (rol != null) {
-                            mostrarPerfilSheet = true
-                        } else {
-                            onIrALogin()
-                        }
-                    },
+                    onClick = { if (rol != null) mostrarPerfilSheet = true else onIrALogin() },
                     shape = CircleShape,
-                    color = if (rol != null) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.size(46.dp)
+                    color = Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, BordeSutil),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Person,
                             contentDescription = "Perfil",
-                            tint = if (rol != null) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurface
+                            tint = if (rol != null) AzulAcento else TextoOscuro,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
 
-            // Buscador desplegable (al tocar el boton de lupa de abajo a la derecha)
+            // Buscador desplegable
             AnimatedVisibility(visible = estado.buscadorAbierto) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    color = Color.White.copy(alpha = 0.97f),
                     shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -246,7 +269,7 @@ fun PantallaListaLugares(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable { viewModel.seleccionarLugar(item.lugar.id) }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            .padding(8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -269,7 +292,7 @@ fun PantallaListaLugares(
                                             Text(
                                                 dist,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = AzulAcento,
                                                 modifier = Modifier.padding(start = 8.dp)
                                             )
                                         }
@@ -281,7 +304,7 @@ fun PantallaListaLugares(
                 }
             }
 
-            // Banner de ruta activa sobre el mapa
+            // Banner de ruta activa
             estado.rutaActiva?.let { ruta ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -302,10 +325,7 @@ fun PantallaListaLugares(
                                 overflow = TextOverflow.Ellipsis
                             )
                             val tiempo = ruta.duracionTexto?.let { " • ~$it" } ?: ""
-                            Text(
-                                "Distancia: ${ruta.distanciaTexto}$tiempo",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Text("Distancia: ${ruta.distanciaTexto}$tiempo", style = MaterialTheme.typography.bodySmall)
                         }
                         FilledTonalButton(
                             onClick = { abrirNavegacionExterna(context, ruta.destino.latitud, ruta.destino.longitud) },
@@ -323,7 +343,7 @@ fun PantallaListaLugares(
             }
         }
 
-        // 3. BOTONES LATERALES DERECHOS (Camara, Centrar GPS, Buscar)
+        // 3. Botones laterales derechos
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -335,8 +355,8 @@ fun PantallaListaLugares(
             FloatingActionButton(
                 onClick = onNuevo,
                 shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                containerColor = AzulPrincipal,
+                contentColor = Color.White
             ) {
                 Icon(Icons.Rounded.PhotoCamera, contentDescription = "Publicar punto")
             }
@@ -344,8 +364,8 @@ fun PantallaListaLugares(
             SmallFloatingActionButton(
                 onClick = { viewModel.actualizarUbicacion(centrar = true) },
                 shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary
+                containerColor = Color.White,
+                contentColor = AzulAcento
             ) {
                 Icon(Icons.Rounded.MyLocation, contentDescription = "Mi ubicación")
             }
@@ -353,14 +373,14 @@ fun PantallaListaLugares(
             SmallFloatingActionButton(
                 onClick = { viewModel.alternarBuscador() },
                 shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface
+                containerColor = Color.White,
+                contentColor = TextoOscuro
             ) {
                 Icon(Icons.Rounded.Search, contentDescription = "Buscar")
             }
         }
 
-        // 4. FICHA INFERIOR DEL LUGAR SELECCIONADO
+        // 4. Ficha inferior del lugar seleccionado
         estado.lugarSeleccionado?.let { seleccionado ->
             ModalBottomSheet(
                 onDismissRequest = { viewModel.seleccionarLugar(null) },
@@ -389,7 +409,7 @@ fun PantallaListaLugares(
             }
         }
 
-        // 5. MENU DE PERFIL DE USUARIO
+        // 5. Menú de perfil
         if (mostrarPerfilSheet && rol != null) {
             ModalBottomSheet(
                 onDismissRequest = { mostrarPerfilSheet = false },
@@ -426,23 +446,18 @@ fun PantallaListaLugares(
 }
 
 @Composable
-private fun PillTab(
-    texto: String,
-    seleccionado: Boolean,
-    onClick: () -> Unit
-) {
+private fun PillTab(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (seleccionado) MaterialTheme.colorScheme.primary else Color.Transparent
+        color = if (seleccionado) AzulPrincipal else Color.Transparent
     ) {
         Text(
             text = texto,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (seleccionado) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (seleccionado) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (seleccionado) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (seleccionado) Color.White else TextoOscuro,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
         )
     }
 }
@@ -471,24 +486,15 @@ private fun DetalleLugarBottomSheetContent(
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Encabezado con nombre del lugar, distancia y favorito
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = item.lugar.nombre,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                Text(item.lugar.nombre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 item.distanciaTexto?.let { dist ->
-                    Text(
-                        text = "A $dist de tu ubicación",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Text("A $dist de tu ubicación", style = MaterialTheme.typography.labelMedium, color = AzulAcento)
                 }
             }
             IconButton(onClick = onToggleFavorito) {
@@ -500,46 +506,30 @@ private fun DetalleLugarBottomSheetContent(
             }
             if (item.esDueno) {
                 IconButton(onClick = onEliminar) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = "Eliminar lugar",
-                        tint = MaterialTheme.colorScheme.error
-                    )
+                    Icon(Icons.Rounded.Delete, contentDescription = "Eliminar lugar", tint = MaterialTheme.colorScheme.error)
                 }
             }
         }
 
-        // Carrusel horizontal de tarjetas con estrellas
+        // Carrusel horizontal de vistas con calificación
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(3) { index ->
+            val gradientes = listOf(
+                listOf(Color(0xFF1E88E5), Color(0xFF64B5F6)),
+                listOf(Color(0xFF00897B), Color(0xFF4DB6AC)),
+                listOf(Color(0xFF3949AB), Color(0xFF7986CB))
+            )
+            items(gradientes.size) { index ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
                             .size(width = 135.dp, height = 95.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = when (index) {
-                                        0 -> listOf(Color(0xFF1E88E5), Color(0xFF64B5F6))
-                                        1 -> listOf(Color(0xFF00897B), Color(0xFF4DB6AC))
-                                        else -> listOf(Color(0xFF3949AB), Color(0xFF7986CB))
-                                    }
-                                )
-                            ),
+                            .background(Brush.linearGradient(gradientes[index])),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Rounded.Place,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "Vista ${index + 1}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                            Icon(Icons.Rounded.Place, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                            Text("Vista ${index + 1}", color = Color.White, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     Row(modifier = Modifier.padding(top = 4.dp)) {
@@ -564,19 +554,13 @@ private fun DetalleLugarBottomSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // 3 Botones inferiores: Añadir comentario | Añadir foto | Cómo llegar
+        // Acciones principales
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = {
-                    if (sesionIniciada) {
-                        mostrarCajaComentario = !mostrarCajaComentario
-                    } else {
-                        onIrALogin()
-                    }
-                },
+                onClick = { if (sesionIniciada) mostrarCajaComentario = !mostrarCajaComentario else onIrALogin() },
                 contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier = Modifier.weight(1f)
             ) {
@@ -606,7 +590,6 @@ private fun DetalleLugarBottomSheetContent(
             }
         }
 
-        // Caja para escribir comentario (solo usuarios con sesion)
         AnimatedVisibility(visible = mostrarCajaComentario && sesionIniciada) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -634,7 +617,6 @@ private fun DetalleLugarBottomSheetContent(
         }
 
         HorizontalDivider()
-
         Text("Comentarios (${comentarios.size})", style = MaterialTheme.typography.titleSmall)
 
         if (comentarios.isEmpty()) {
@@ -646,9 +628,7 @@ private fun DetalleLugarBottomSheetContent(
         } else {
             comentarios.forEach { com ->
                 Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    ),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -722,30 +702,17 @@ private fun PerfilUsuarioSheetContent(
                 Text(
                     text = if (rol == Rol.GUIA) "Rol: Guía / Publicador" else "Rol: Explorador",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = AzulAcento
                 )
             }
         }
 
-        // Contadores de Publicaciones y Favoritos
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.clickable { onVerMisPublicaciones() }
-            ) {
-                Text("$publicaciones", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Publicaciones", style = MaterialTheme.typography.labelMedium)
-            }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.clickable { onVerFavoritos() }
-            ) {
-                Text("$favoritos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Favoritos", style = MaterialTheme.typography.labelMedium)
-            }
+            ContadorPerfil("Publicaciones", publicaciones, onVerMisPublicaciones)
+            ContadorPerfil("Favoritos", favoritos, onVerFavoritos)
         }
 
         HorizontalDivider()
@@ -760,6 +727,17 @@ private fun PerfilUsuarioSheetContent(
             colorTexto = MaterialTheme.colorScheme.error,
             onClick = onCerrarSesion
         )
+    }
+}
+
+@Composable
+private fun ContadorPerfil(titulo: String, valor: Int, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text("$valor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(titulo, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -806,80 +784,98 @@ private fun MapaPrincipalFullScreen(
             .clipToBounds(),
         factory = { ctx ->
             MapView(ctx).apply {
-                setTileSource(TileSourceFactory.MAPNIK)
+                setTileSource(ESTILO_MAPA_LIMPIO)
                 setMultiTouchControls(true)
+                isHorizontalMapRepetitionEnabled = false
+                isVerticalMapRepetitionEnabled = false
+                setScrollableAreaLimitLatitude(
+                    MapView.getTileSystem().maxLatitude,
+                    MapView.getTileSystem().minLatitude,
+                    0
+                )
+                minZoomLevel = 3.0
+                maxZoomLevel = 19.5
                 zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-                controller.setZoom(15.0)
+                controller.setZoom(16.0)
                 controller.setCenter(GeoPoint(16.7528, -93.1156))
             }
         },
         update = { mapView ->
             mapView.overlays.clear()
 
-            // 1. Dibujar linea de ruta activa si el usuario presiono "Como llegar"
             rutaActiva?.let { ruta ->
                 if (ruta.puntos.size >= 2) {
-                    val linea = Polyline().apply {
-                        setPoints(ruta.puntos)
-                        outlinePaint.color = AndroidColor.parseColor("#1A73E8")
-                        outlinePaint.strokeWidth = 12f
-                        outlinePaint.strokeCap = Paint.Cap.ROUND
-                    }
-                    mapView.overlays.add(linea)
+                    mapView.overlays.add(
+                        Polyline().apply {
+                            setPoints(ruta.puntos)
+                            outlinePaint.color = AndroidColor.WHITE
+                            outlinePaint.strokeWidth = 18f
+                            outlinePaint.strokeCap = Paint.Cap.ROUND
+                        }
+                    )
+                    mapView.overlays.add(
+                        Polyline().apply {
+                            setPoints(ruta.puntos)
+                            outlinePaint.color = AndroidColor.parseColor("#2979FF")
+                            outlinePaint.strokeWidth = 11f
+                            outlinePaint.strokeCap = Paint.Cap.ROUND
+                        }
+                    )
                 }
             }
 
-            // 2. Pin de ubicacion actual del usuario (punto azul con halo)
             ubicacionActual?.let { (lat, lon) ->
                 val puntoUsuario = GeoPoint(lat, lon)
-                val marcadorYo = Marker(mapView).apply {
-                    position = puntoUsuario
-                    title = "Tu ubicación"
-                    icon = iconoUsuario
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                }
-                mapView.overlays.add(marcadorYo)
-
+                mapView.overlays.add(
+                    Marker(mapView).apply {
+                        position = puntoUsuario
+                        title = "Tu ubicación"
+                        icon = iconoUsuario
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        setOnMarkerClickListener { marker, map ->
+                            map.controller.animateTo(puntoUsuario, 17.8, 900L)
+                            marker.showInfoWindow()
+                            true
+                        }
+                    }
+                )
                 if (centrarTick != ultimoTickCentrado) {
-                    mapView.controller.animateTo(puntoUsuario)
+                    mapView.controller.animateTo(puntoUsuario, 17.8, 900L)
                     ultimoTickCentrado = centrarTick
                 }
             }
 
-            // 3. Pines de puntos de interes
             lugares.forEach { item ->
                 val esSel = item.lugar.id == lugarSeleccionadoId
-                val marcador = Marker(mapView).apply {
-                    position = GeoPoint(item.lugar.latitud, item.lugar.longitud)
-                    title = item.lugar.nombre
-                    icon = if (esSel) iconoPinSeleccionado else iconoPinNormal
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    setOnMarkerClickListener { _, _ ->
-                        onPinClick(item.lugar.id)
-                        true
+                mapView.overlays.add(
+                    Marker(mapView).apply {
+                        position = GeoPoint(item.lugar.latitud, item.lugar.longitud)
+                        title = item.lugar.nombre
+                        icon = if (esSel) iconoPinSeleccionado else iconoPinNormal
+                        setAnchor(0.32f, 0.90f)
+                        setOnMarkerClickListener { _, _ ->
+                            onPinClick(item.lugar.id)
+                            true
+                        }
                     }
-                }
-                mapView.overlays.add(marcador)
+                )
             }
 
             mapView.invalidate()
         },
-        onRelease = { mapView ->
-            mapView.onDetach()
-        }
+        onRelease = { it.onDetach() }
     )
 }
 
 private fun abrirNavegacionExterna(context: Context, lat: Double, lon: Double) {
     val uri = Uri.parse("google.navigation:q=$lat,$lon")
-    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-        setPackage("com.google.android.apps.maps")
-    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply { setPackage("com.google.android.apps.maps") }
     if (intent.resolveActivity(context.packageManager) != null) {
         context.startActivity(intent)
     } else {
-        val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lon")
-        context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lon"))
+        )
     }
 }
 
@@ -889,48 +885,74 @@ private fun crearDrawablePuntoUsuario(context: Context): BitmapDrawable {
     val canvas = Canvas(bitmap)
     val centro = size / 2f
 
-    val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    canvas.drawCircle(centro, centro, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.argb(65, 26, 115, 232)
-    }
-    val bordePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    })
+    canvas.drawCircle(centro, centro, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.WHITE
-    }
-    val centroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    })
+    canvas.drawCircle(centro, centro, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.parseColor("#1A73E8")
-    }
-
-    canvas.drawCircle(centro, centro, 32f, haloPaint)
-    canvas.drawCircle(centro, centro, 18f, bordePaint)
-    canvas.drawCircle(centro, centro, 13f, centroPaint)
+    })
 
     return BitmapDrawable(context.resources, bitmap)
 }
 
 private fun crearDrawablePinLugar(context: Context, destacado: Boolean): BitmapDrawable {
-    val width = 88
-    val height = 96
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(180, 150, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    val fondoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (destacado) AndroidColor.parseColor("#E53935") else AndroidColor.parseColor("#1A73E8")
+    // Anillos en la base
+    val anilloStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.parseColor("#0288D1")
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
     }
-    val bordePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    canvas.drawOval(RectF(28f, 120f, 88f, 144f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.argb(65, 41, 182, 246)
+    })
+    canvas.drawOval(RectF(28f, 120f, 88f, 144f), anilloStroke)
+    canvas.drawOval(RectF(40f, 125f, 76f, 139f), anilloStroke)
+
+    // Tarjeta flotante de vista previa
+    val rectCard = RectF(68f, 12f, 168f, 84f)
+    canvas.drawRoundRect(RectF(71f, 15f, 171f, 87f), 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.argb(45, 0, 0, 0)
+    })
+    canvas.drawRoundRect(rectCard, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (destacado) AndroidColor.parseColor("#1E88E5") else AndroidColor.parseColor("#42A5F5")
+    })
+    canvas.drawRoundRect(RectF(68f, 56f, 168f, 84f), 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.parseColor("#81C784")
+    })
+    canvas.drawCircle(144f, 32f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.parseColor("#FFF59D")
+    })
+    canvas.drawRoundRect(rectCard, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.WHITE
         style = Paint.Style.STROKE
         strokeWidth = 5f
-    }
-    val textoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE
-        textSize = 30f
-        typeface = Typeface.DEFAULT_BOLD
-        textAlign = Paint.Align.CENTER
-    }
+    })
 
-    val rect = RectF(10f, 8f, width - 10f, height - 22f)
-    canvas.drawRoundRect(rect, 22f, 22f, fondoPaint)
-    canvas.drawRoundRect(rect, 22f, 22f, bordePaint)
-    canvas.drawText("📍", width / 2f, 52f, textoPaint)
+    // Pin rojo tipo gota
+    val pinPath = Path().apply {
+        moveTo(58f, 130f)
+        cubicTo(58f, 114f, 36f, 96f, 36f, 76f)
+        arcTo(RectF(36f, 54f, 80f, 98f), 180f, 180f, false)
+        cubicTo(80f, 96f, 58f, 114f, 58f, 130f)
+        close()
+    }
+    canvas.drawPath(pinPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (destacado) AndroidColor.parseColor("#D32F2F") else AndroidColor.parseColor("#E53935")
+    })
+    canvas.drawPath(pinPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    })
+    canvas.drawCircle(58f, 76f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.WHITE
+    })
 
     return BitmapDrawable(context.resources, bitmap)
 }
