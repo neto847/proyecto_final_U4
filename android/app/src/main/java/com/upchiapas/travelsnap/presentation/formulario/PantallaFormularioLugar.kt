@@ -23,6 +23,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,8 @@ fun PantallaFormularioLugar(
     viewModel: FormularioLugarViewModel = hiltViewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var mostrarMapa by remember { mutableStateOf(false) }
 
     val pedirUbicacion = rememberPedirPermiso(
         permiso = Manifest.permission.ACCESS_FINE_LOCATION,
@@ -93,6 +98,12 @@ fun PantallaFormularioLugar(
                     Text("Usar mi ubicación actual")
                 }
             }
+            OutlinedButton(
+                onClick = { mostrarMapa = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Seleccionar ubicación en el mapa")
+            }
             Text(
                 "Tip: también puedes pegar las coordenadas de Google Maps (16.75, -93.11) en Latitud.",
                 style = MaterialTheme.typography.bodySmall
@@ -133,4 +144,19 @@ fun PantallaFormularioLugar(
             }
         }
     }
+
+    if (mostrarMapa) {
+        // empieza en las coordenadas escritas, o en Tuxtla Gutierrez si estan vacias
+        SelectorUbicacion(
+            latInicial = estado.latitud.comoNumero() ?: 16.7528,
+            lonInicial = estado.longitud.comoNumero() ?: -93.1156,
+            onElegida = { lat, lon ->
+                viewModel.fijarUbicacion(lat, lon)
+                mostrarMapa = false
+            },
+            onCancelar = { mostrarMapa = false }
+        )
+    }
 }
+
+private fun String.comoNumero(): Double? = trim().replace(',', '.').toDoubleOrNull()

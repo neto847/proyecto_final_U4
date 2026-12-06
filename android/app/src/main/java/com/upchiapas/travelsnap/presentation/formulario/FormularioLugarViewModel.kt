@@ -84,6 +84,18 @@ class FormularioLugarViewModel @Inject constructor(
     }
     fun cambiarLongitud(v: String) = _uiState.update { it.copy(longitud = v, errorLongitud = null) }
 
+    // coordenadas elegidas en el mapa
+    fun fijarUbicacion(lat: Double, lon: Double) {
+        _uiState.update {
+            it.copy(
+                latitud = "%.6f".format(java.util.Locale.US, lat),
+                longitud = "%.6f".format(java.util.Locale.US, lon),
+                errorLatitud = null,
+                errorLongitud = null
+            )
+        }
+    }
+
     // llena latitud y longitud con el GPS (se llama cuando ya hay permiso)
     fun usarMiUbicacion() {
         viewModelScope.launch {
