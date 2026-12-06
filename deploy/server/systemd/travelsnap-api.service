@@ -1,0 +1,14 @@
+[Unit]
+Description=TravelSnap - API
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/travelsnap/backend
+EnvironmentFile=/opt/travelsnap/backend/.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

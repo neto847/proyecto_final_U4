@@ -1,0 +1,6 @@
+[Unit]
+Description=TravelSnap - respaldo de la base
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/travelsnap-respaldo

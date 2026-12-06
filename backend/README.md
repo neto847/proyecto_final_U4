@@ -43,10 +43,5 @@ Errores: siempre `{ "error": "mensaje" }` con el código HTTP correcto (400, 401
 2. Guarda el archivo como `firebase-cuenta.json` en esta carpeta (ya está en `.gitignore`), **o** pega todo el JSON en la variable `FIREBASE_CUENTA_JSON`.
 3. Sin cuenta de Firebase la API funciona igual y solo imprime la push en consola.
 
-## Desplegar en Render (HTTPS automático)
-1. Sube el repo a GitHub.
-2. En Render: New → Web Service → conecta el repo.
-3. Root Directory: `backend` · Build: `npm install` · Start: `npm start`.
-4. Variables de entorno: `JWT_SECRET`, `FIREBASE_CUENTA_JSON`, `NODE_VERSION=24`, y `DB_PATH=/data/travelsnap.db`.
-5. Agrega un **Disk** montado en `/data`. Sin disco, Render borra la base de datos en cada reinicio (el plan gratis no incluye disco).
-6. La URL `https://tu-servicio.onrender.com` es la que va en la app.
+## Desplegar en AWS
+Ver `deploy/README.md` en la raiz del repo (EC2 + Nginx + HTTPS con Certbot).

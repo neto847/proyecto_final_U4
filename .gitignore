@@ -8,3 +8,4 @@ local.properties
 .idea/
 build/
 *.iml
+deploy/out/
