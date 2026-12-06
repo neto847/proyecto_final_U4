@@ -19,8 +19,8 @@ router.post('/register', (req, res) => {
   if (password.length < 6) {
     return res.status(400).json({ error: 'La contrasena debe tener minimo 6 caracteres' });
   }
-  if (rol !== 'viajero' && rol !== 'guia') {
-    return res.status(400).json({ error: 'El rol debe ser viajero o guia' });
+  if (rol !== 'explorador' && rol !== 'guia') {
+    return res.status(400).json({ error: 'El rol debe ser explorador o guia' });
   }
 
   const existe = db.prepare('SELECT id FROM usuarios WHERE correo = ?').get(correo.toLowerCase());

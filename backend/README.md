@@ -15,8 +15,8 @@ npm start
 Necesita Node 22.13 o superior (usa el SQLite que ya trae Node).
 
 ## Roles
-- `viajero`: ve lugares, hace check-in (a menos de 100 m), sube y borra sus fotos, recibe push.
-- `guia`: crea, edita y borra sus lugares.
+- `explorador`: ve lugares, hace check-in (a menos de 100 m), sube y borra sus fotos, recibe push.
+- `guia`: todo lo del explorador, y además crea, edita y borra sus lugares.
 
 Errores: siempre `{ "error": "mensaje" }` con el código HTTP correcto (400, 401, 403, 404, 409).
 
@@ -33,10 +33,10 @@ Errores: siempre `{ "error": "mensaje" }` con el código HTTP correcto (400, 401
 | GET | /places/:id | con token |
 | POST | /places | guía (manda push) |
 | PUT / DELETE | /places/:id | guía dueño |
-| POST | /places/:id/checkin | viajero |
-| GET / POST | /places/:id/photos | viajero (POST pide check-in) |
+| POST | /places/:id/checkin | con token |
+| GET / POST | /places/:id/photos | con token (POST pide check-in) |
 | GET | /photos/:id/image | público |
-| DELETE | /photos/:id | viajero dueño |
+| DELETE | /photos/:id | dueño de la foto |
 
 ## Notificaciones push (Firebase)
 1. En la consola de Firebase: Configuración del proyecto → Cuentas de servicio → Generar clave privada.

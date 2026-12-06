@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { verificarToken, soloRol } = require('../auth');
+const { verificarToken } = require('../auth');
 
 const router = express.Router();
 
@@ -12,8 +12,8 @@ router.get('/:id/image', (req, res) => {
   res.send(Buffer.from(foto.imagen));
 });
 
-// DELETE /photos/:id  (solo el viajero dueno)
-router.delete('/:id', verificarToken, soloRol('viajero'), (req, res) => {
+// DELETE /photos/:id  (solo el dueno)
+router.delete('/:id', verificarToken, (req, res) => {
   const foto = db.prepare('SELECT usuario_id FROM fotos WHERE id = ?').get(req.params.id);
   if (!foto) return res.status(404).json({ error: 'Foto no encontrada' });
   if (foto.usuario_id !== req.usuario.id) {

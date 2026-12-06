@@ -64,7 +64,7 @@ router.post('/', soloRol('guia'), async (req, res) => {
   const lugar = buscarLugar(Number(r.lastInsertRowid));
   res.status(201).json(lugar);
 
-  // evento de negocio: avisar a los viajeros (si falla no afecta la respuesta)
+  // evento de negocio: avisar a los exploradores (si falla no afecta la respuesta)
   avisarLugarNuevo(lugar).catch((e) => console.log('Error en push:', e.message));
 });
 
@@ -102,8 +102,8 @@ router.delete('/:id', soloRol('guia'), (req, res) => {
   res.status(204).end();
 });
 
-// POST /places/:id/checkin  (solo viajero)
-router.post('/:id/checkin', soloRol('viajero'), (req, res) => {
+// POST /places/:id/checkin  (cualquier usuario)
+router.post('/:id/checkin', (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
 
@@ -130,7 +130,7 @@ router.post('/:id/checkin', soloRol('viajero'), (req, res) => {
 });
 
 // GET /places/:id/photos  -> mis fotos de este lugar
-router.get('/:id/photos', soloRol('viajero'), (req, res) => {
+router.get('/:id/photos', (req, res) => {
   const fotos = db.prepare(
     'SELECT id, lugar_id, latitud, longitud, fecha FROM fotos WHERE lugar_id = ? AND usuario_id = ? ORDER BY id DESC'
   ).all(req.params.id, req.usuario.id);
@@ -138,8 +138,8 @@ router.get('/:id/photos', soloRol('viajero'), (req, res) => {
   res.json(fotos.map((f) => ({ ...f, url: '/photos/' + f.id + '/image' })));
 });
 
-// POST /places/:id/photos  (solo viajero con check-in) campo "foto"
-router.post('/:id/photos', soloRol('viajero'), subir.single('foto'), (req, res) => {
+// POST /places/:id/photos  (con check-in) campo "foto"
+router.post('/:id/photos', subir.single('foto'), (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
 

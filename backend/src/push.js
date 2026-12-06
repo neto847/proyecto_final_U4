@@ -25,12 +25,12 @@ try {
   console.log('No se pudo iniciar Firebase:', e.message);
 }
 
-// Manda "lugar nuevo" a todos los viajeros que tengan dispositivo registrado
+// Manda "lugar nuevo" a todos los exploradores que tengan dispositivo registrado
 async function avisarLugarNuevo(lugar) {
   const filas = db.prepare(`
     SELECT d.token FROM dispositivos d
     JOIN usuarios u ON u.id = d.usuario_id
-    WHERE u.rol = 'viajero'
+    WHERE u.rol = 'explorador'
   `).all();
   const tokens = filas.map((f) => f.token);
   if (tokens.length === 0) return;

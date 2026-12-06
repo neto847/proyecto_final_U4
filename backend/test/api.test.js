@@ -27,21 +27,21 @@ test('flujo completo', async () => {
   assert.equal(r.status, 201);
   r = await pedir('POST', '/auth/register', { nombre: 'Guia', correo: 'g@a.com', password: '123456', rol: 'guia' });
   assert.equal(r.status, 409);
-  r = await pedir('POST', '/auth/register', { nombre: 'Via', correo: 'v@a.com', password: '123456', rol: 'viajero' });
+  r = await pedir('POST', '/auth/register', { nombre: 'Via', correo: 'v@a.com', password: '123456', rol: 'explorador' });
   assert.equal(r.status, 201);
   r = await pedir('POST', '/auth/login', { correo: 'g@a.com', password: 'mala' });
   assert.equal(r.status, 401);
 
   const guia = (await pedir('POST', '/auth/login', { correo: 'g@a.com', password: '123456' })).datos.token;
-  const viajero = (await pedir('POST', '/auth/login', { correo: 'v@a.com', password: '123456' })).datos.token;
+  const explorador = (await pedir('POST', '/auth/login', { correo: 'v@a.com', password: '123456' })).datos.token;
 
   // sin token -> 401, rol incorrecto -> 403
   assert.equal((await pedir('GET', '/places')).status, 401);
   const lugarBody = { nombre: 'Cascada', descripcion: 'Bonita', latitud: 16.1, longitud: -92.5 };
-  assert.equal((await pedir('POST', '/places', lugarBody, viajero)).status, 403);
+  assert.equal((await pedir('POST', '/places', lugarBody, explorador)).status, 403);
 
-  // dispositivo del viajero
-  assert.equal((await pedir('POST', '/devices', { token: 'abc' }, viajero)).status, 201);
+  // dispositivo del explorador
+  assert.equal((await pedir('POST', '/devices', { token: 'abc' }, explorador)).status, 201);
 
   // el guia crea lugar (dispara la push simulada)
   r = await pedir('POST', '/places', lugarBody, guia);
@@ -50,33 +50,33 @@ test('flujo completo', async () => {
   assert.equal((await pedir('POST', '/places', { ...lugarBody, latitud: 999 }, guia)).status, 400);
 
   // lista y detalle
-  assert.equal((await pedir('GET', '/places', null, viajero)).datos.length, 1);
-  assert.equal((await pedir('GET', '/places/999', null, viajero)).status, 404);
+  assert.equal((await pedir('GET', '/places', null, explorador)).datos.length, 1);
+  assert.equal((await pedir('GET', '/places/999', null, explorador)).status, 404);
 
   // foto sin check-in -> 403
   const form = new FormData();
   form.append('foto', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }), 'a.jpg');
-  let f = await fetch(base + '/places/' + id + '/photos', { method: 'POST', headers: { Authorization: 'Bearer ' + viajero }, body: form });
+  let f = await fetch(base + '/places/' + id + '/photos', { method: 'POST', headers: { Authorization: 'Bearer ' + explorador }, body: form });
   assert.equal(f.status, 403);
 
   // check-in lejos -> 400, cerca -> 201
-  assert.equal((await pedir('POST', '/places/' + id + '/checkin', { latitud: 17, longitud: -92.5 }, viajero)).status, 400);
-  assert.equal((await pedir('POST', '/places/' + id + '/checkin', { latitud: 16.1001, longitud: -92.5 }, viajero)).status, 201);
+  assert.equal((await pedir('POST', '/places/' + id + '/checkin', { latitud: 17, longitud: -92.5 }, explorador)).status, 400);
+  assert.equal((await pedir('POST', '/places/' + id + '/checkin', { latitud: 16.1001, longitud: -92.5 }, explorador)).status, 201);
 
   // ahora la foto si
-  f = await fetch(base + '/places/' + id + '/photos', { method: 'POST', headers: { Authorization: 'Bearer ' + viajero }, body: form });
+  f = await fetch(base + '/places/' + id + '/photos', { method: 'POST', headers: { Authorization: 'Bearer ' + explorador }, body: form });
   assert.equal(f.status, 201);
   const foto = await f.json();
   assert.equal((await fetch(base + foto.url)).status, 200);
-  assert.equal((await pedir('GET', '/places/' + id + '/photos', null, viajero)).datos.length, 1);
-  assert.equal((await pedir('DELETE', '/photos/' + foto.id, null, viajero)).status, 204);
+  assert.equal((await pedir('GET', '/places/' + id + '/photos', null, explorador)).datos.length, 1);
+  assert.equal((await pedir('DELETE', '/photos/' + foto.id, null, explorador)).status, 204);
 
   // el guia edita y borra
   assert.equal((await pedir('PUT', '/places/' + id, { ...lugarBody, nombre: 'Nueva' }, guia)).status, 200);
   assert.equal((await pedir('DELETE', '/places/' + id, null, guia)).status, 204);
 
   // perfil, contacto, logout de dispositivo
-  assert.equal((await pedir('GET', '/users/me', null, viajero)).datos.rol, 'viajero');
+  assert.equal((await pedir('GET', '/users/me', null, explorador)).datos.rol, 'explorador');
   assert.equal((await pedir('POST', '/contact', { nombre: 'A', correo: 'a@a.com', mensaje: 'hola' })).status, 201);
-  assert.equal((await pedir('DELETE', '/devices/abc', null, viajero)).status, 204);
+  assert.equal((await pedir('DELETE', '/devices/abc', null, explorador)).status, 204);
 });
