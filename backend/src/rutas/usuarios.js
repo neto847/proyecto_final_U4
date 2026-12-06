@@ -11,4 +11,13 @@ router.get('/me', verificarToken, (req, res) => {
   res.json(u);
 });
 
+// GET /users/me/favorites -> mis lugares favoritos
+router.get('/me/favorites', verificarToken, (req, res) => {
+  const lugares = db.prepare(`
+    SELECT l.* FROM lugares l JOIN favoritos f ON f.lugar_id = l.id
+    WHERE f.usuario_id = ? ORDER BY f.id DESC
+  `).all(req.usuario.id);
+  res.json(lugares);
+});
+
 module.exports = router;

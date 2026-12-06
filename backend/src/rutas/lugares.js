@@ -98,6 +98,9 @@ router.delete('/:id', soloRol('guia'), (req, res) => {
   }
   db.prepare('DELETE FROM fotos WHERE lugar_id = ?').run(lugar.id);
   db.prepare('DELETE FROM checkins WHERE lugar_id = ?').run(lugar.id);
+  db.prepare('DELETE FROM comentarios WHERE lugar_id = ?').run(lugar.id);
+  db.prepare('DELETE FROM calificaciones WHERE lugar_id = ?').run(lugar.id);
+  db.prepare('DELETE FROM favoritos WHERE lugar_id = ?').run(lugar.id);
   db.prepare('DELETE FROM lugares WHERE id = ?').run(lugar.id);
   res.status(204).end();
 });

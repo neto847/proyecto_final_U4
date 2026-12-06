@@ -37,6 +37,13 @@ Errores: siempre `{ "error": "mensaje" }` con el código HTTP correcto (400, 401
 | GET / POST | /places/:id/photos | con token (POST pide check-in) |
 | GET | /photos/:id/image | público |
 | DELETE | /photos/:id | dueño de la foto |
+| GET | /places/:id/comments | todos |
+| POST | /places/:id/comments | con token |
+| GET | /places/ratings | todos (promedio de cada lugar) |
+| GET | /places/:id/rating | todos (con token incluye la mía) |
+| PUT | /places/:id/rating | con token (1 a 5) |
+| PUT / DELETE | /places/:id/favorite | con token |
+| GET | /users/me/favorites | con token |
 
 ## Notificaciones push (Firebase)
 1. En la consola de Firebase: Configuración del proyecto → Cuentas de servicio → Generar clave privada.

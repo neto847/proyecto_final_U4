@@ -42,6 +42,29 @@ db.exec(`
     fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 
+  CREATE TABLE IF NOT EXISTS comentarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+    lugar_id INTEGER NOT NULL REFERENCES lugares(id),
+    texto TEXT NOT NULL,
+    fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS calificaciones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+    lugar_id INTEGER NOT NULL REFERENCES lugares(id),
+    estrellas INTEGER NOT NULL CHECK (estrellas BETWEEN 1 AND 5),
+    UNIQUE (usuario_id, lugar_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS favoritos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+    lugar_id INTEGER NOT NULL REFERENCES lugares(id),
+    UNIQUE (usuario_id, lugar_id)
+  );
+
   CREATE TABLE IF NOT EXISTS dispositivos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),

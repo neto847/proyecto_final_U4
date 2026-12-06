@@ -13,6 +13,7 @@ app.use('/auth', require('./rutas/auth'));
 app.use('/users', require('./rutas/usuarios'));
 app.use('/contact', require('./rutas/contacto'));
 app.use('/devices', require('./rutas/dispositivos'));
+app.use('/places', require('./rutas/interacciones'));
 app.use('/places', require('./rutas/lugares'));
 app.use('/photos', require('./rutas/fotos'));
 

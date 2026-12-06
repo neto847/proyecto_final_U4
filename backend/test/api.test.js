@@ -71,6 +71,36 @@ test('flujo completo', async () => {
   assert.equal((await pedir('GET', '/places/' + id + '/photos', null, explorador)).datos.length, 1);
   assert.equal((await pedir('DELETE', '/photos/' + foto.id, null, explorador)).status, 204);
 
+  // comentarios: leer es publico, escribir pide sesion
+  assert.equal((await pedir('GET', '/places/' + id + '/comments')).datos.length, 0);
+  assert.equal((await pedir('POST', '/places/' + id + '/comments', { texto: 'Muy bonito' })).status, 401);
+  assert.equal((await pedir('POST', '/places/' + id + '/comments', { texto: '   ' }, explorador)).status, 400);
+  r = await pedir('POST', '/places/' + id + '/comments', { texto: 'Muy bonito' }, explorador);
+  assert.equal(r.status, 201);
+  assert.equal(r.datos.autor, 'Via');
+  assert.equal((await pedir('GET', '/places/' + id + '/comments')).datos[0].texto, 'Muy bonito');
+
+  // calificaciones: promedio publico, una por usuario, de 1 a 5
+  assert.equal((await pedir('PUT', '/places/' + id + '/rating', { estrellas: 6 }, explorador)).status, 400);
+  await pedir('PUT', '/places/' + id + '/rating', { estrellas: 4 }, explorador);
+  r = await pedir('PUT', '/places/' + id + '/rating', { estrellas: 2 }, guia);
+  assert.deepEqual(r.datos, { promedio: 3, total: 2, mia: 2 });
+  r = await pedir('PUT', '/places/' + id + '/rating', { estrellas: 5 }, explorador);
+  assert.equal(r.datos.total, 2);
+  assert.equal((await pedir('GET', '/places/' + id + '/rating')).datos.mia, 0);
+  assert.equal((await pedir('GET', '/places/' + id + '/rating', null, explorador)).datos.mia, 5);
+
+  r = await pedir('GET', '/places/ratings');
+  assert.equal(r.datos[0].promedio, 3.5);
+
+  // favoritos
+  assert.equal((await pedir('PUT', '/places/' + id + '/favorite', null, explorador)).status, 204);
+  assert.equal((await pedir('PUT', '/places/' + id + '/favorite', null, explorador)).status, 204);
+  assert.equal((await pedir('GET', '/users/me/favorites', null, explorador)).datos.length, 1);
+  assert.equal((await pedir('GET', '/users/me/favorites', null, guia)).datos.length, 0);
+  assert.equal((await pedir('DELETE', '/places/' + id + '/favorite', null, explorador)).status, 204);
+  assert.equal((await pedir('GET', '/users/me/favorites', null, explorador)).datos.length, 0);
+
   // el guia edita y borra
   assert.equal((await pedir('PUT', '/places/' + id, { ...lugarBody, nombre: 'Nueva' }, guia)).status, 200);
   assert.equal((await pedir('DELETE', '/places/' + id, null, guia)).status, 204);

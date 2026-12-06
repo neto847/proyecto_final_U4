@@ -5,7 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.upchiapas.travelsnap.domain.model.Lugar
 import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.usecase.ActualizarLugaresUseCase
+import com.upchiapas.travelsnap.domain.usecase.CalificarLugarUseCase
+import com.upchiapas.travelsnap.domain.usecase.CambiarFavoritoUseCase
 import com.upchiapas.travelsnap.domain.usecase.EliminarLugarUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerCalificacionUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerComentariosUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerFavoritosUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerPromediosUseCase
+import com.upchiapas.travelsnap.domain.usecase.PublicarComentarioUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarLugaresUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarSesionUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarUsuarioIdUseCase
@@ -16,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +32,7 @@ import org.json.JSONObject
 import org.osmdroid.util.GeoPoint
 import java.net.URL
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 enum class FiltroExploracion {
     SUGERENCIA,
@@ -88,11 +97,18 @@ private data class EstadoInternoMapa(
 @HiltViewModel
 class ListaLugaresViewModel @Inject constructor(
     observarLugares: ObservarLugaresUseCase,
-    observarSesion: ObservarSesionUseCase,
+    private val observarSesion: ObservarSesionUseCase,
     observarUsuarioId: ObservarUsuarioIdUseCase,
     private val actualizarLugares: ActualizarLugaresUseCase,
     private val eliminarLugar: EliminarLugarUseCase,
-    private val ubicacionHelper: UbicacionHelper
+    private val ubicacionHelper: UbicacionHelper,
+    private val obtenerComentarios: ObtenerComentariosUseCase,
+    private val publicarComentario: PublicarComentarioUseCase,
+    private val obtenerCalificacion: ObtenerCalificacionUseCase,
+    private val calificar: CalificarLugarUseCase,
+    private val obtenerPromedios: ObtenerPromediosUseCase,
+    private val obtenerFavoritos: ObtenerFavoritosUseCase,
+    private val cambiarFavorito: CambiarFavoritoUseCase
 ) : ViewModel() {
 
     private val estadoInterno = MutableStateFlow(EstadoInternoMapa())
@@ -115,7 +131,7 @@ class ListaLugaresViewModel @Inject constructor(
                 distanciaTexto = dist?.let { ubicacionHelper.formatearDistancia(it) },
                 esFavorito = lugar.id in interno.favoritosIds,
                 esDueno = miId != null && lugar.guiaId == miId,
-                calificacion = interno.calificaciones[lugar.id] ?: 5
+                calificacion = interno.calificaciones[lugar.id] ?: 0
             )
         }
 
@@ -172,6 +188,29 @@ class ListaLugaresViewModel @Inject constructor(
     init {
         refrescar()
         actualizarUbicacion(centrar = true)
+        cargarPromedios()
+        // los favoritos son de cada usuario: se cargan al iniciar sesion y se limpian al salir
+        viewModelScope.launch {
+            observarSesion().distinctUntilChanged().collect { rol ->
+                if (rol == null) {
+                    estadoInterno.update { it.copy(favoritosIds = emptySet()) }
+                } else {
+                    val r = obtenerFavoritos()
+                    if (r is Resultado.Exito) estadoInterno.update { it.copy(favoritosIds = r.dato) }
+                }
+            }
+        }
+    }
+
+    private fun cargarPromedios() {
+        viewModelScope.launch {
+            val r = obtenerPromedios()
+            if (r is Resultado.Exito) {
+                estadoInterno.update { actual ->
+                    actual.copy(calificaciones = r.dato.mapValues { it.value.roundToInt() })
+                }
+            }
+        }
     }
 
     fun cambiarFiltro(nuevoFiltro: FiltroExploracion) {
@@ -197,38 +236,72 @@ class ListaLugaresViewModel @Inject constructor(
 
     fun seleccionarLugar(lugarId: Int?) {
         estadoInterno.update { it.copy(lugarSeleccionadoId = lugarId, buscadorAbierto = false) }
+        if (lugarId != null) cargarDetalle(lugarId)
+    }
+
+    // comentarios y promedio del lugar que se abrio
+    private fun cargarDetalle(lugarId: Int) {
+        viewModelScope.launch {
+            val comentarios = obtenerComentarios(lugarId)
+            if (comentarios is Resultado.Exito) {
+                val lista = comentarios.dato.map { ComentarioLugar(it.id, it.autor, it.texto) }
+                estadoInterno.update {
+                    it.copy(comentariosPorLugar = it.comentariosPorLugar + (lugarId to lista))
+                }
+            }
+        }
     }
 
     fun alternarFavorito(lugarId: Int) {
+        val eraFavorito = lugarId in estadoInterno.value.favoritosIds
+        // se actualiza al momento y si la API falla se regresa como estaba
         estadoInterno.update { actual ->
-            val nuevos = if (lugarId in actual.favoritosIds) {
-                actual.favoritosIds - lugarId
-            } else {
-                actual.favoritosIds + lugarId
+            actual.copy(
+                favoritosIds = if (eraFavorito) actual.favoritosIds - lugarId else actual.favoritosIds + lugarId
+            )
+        }
+        viewModelScope.launch {
+            val r = cambiarFavorito(lugarId, !eraFavorito)
+            if (r is Resultado.Error) {
+                estadoInterno.update { actual ->
+                    actual.copy(
+                        favoritosIds = if (eraFavorito) actual.favoritosIds + lugarId else actual.favoritosIds - lugarId,
+                        error = r.mensaje
+                    )
+                }
             }
-            actual.copy(favoritosIds = nuevos)
         }
     }
 
     fun calificarLugar(lugarId: Int, estrellas: Int) {
-        estadoInterno.update { actual ->
-            actual.copy(calificaciones = actual.calificaciones + (lugarId to estrellas))
+        viewModelScope.launch {
+            val r = calificar(lugarId, estrellas)
+            estadoInterno.update { actual ->
+                when (r) {
+                    is Resultado.Exito -> actual.copy(
+                        calificaciones = actual.calificaciones + (lugarId to r.dato.promedio.roundToInt())
+                    )
+                    is Resultado.Error -> actual.copy(error = r.mensaje)
+                }
+            }
         }
     }
 
     fun agregarComentario(lugarId: Int, texto: String) {
         val limpio = texto.trim()
         if (limpio.isEmpty()) return
-        estadoInterno.update { actual ->
-            val listaActual = actual.comentariosPorLugar[lugarId].orEmpty()
-            val nuevo = ComentarioLugar(
-                id = listaActual.size + 1,
-                autor = "Explorador",
-                texto = limpio
-            )
-            actual.copy(
-                comentariosPorLugar = actual.comentariosPorLugar + (lugarId to (listOf(nuevo) + listaActual))
-            )
+        viewModelScope.launch {
+            val r = publicarComentario(lugarId, limpio)
+            estadoInterno.update { actual ->
+                when (r) {
+                    is Resultado.Exito -> {
+                        val nuevo = ComentarioLugar(r.dato.id, r.dato.autor, r.dato.texto)
+                        val lista = actual.comentariosPorLugar[lugarId].orEmpty()
+                        actual.copy(comentariosPorLugar = actual.comentariosPorLugar + (lugarId to (listOf(nuevo) + lista)))
+                    }
+                    is Resultado.Error -> actual.copy(error = r.mensaje)
+                }
+            }
         }
     }
 

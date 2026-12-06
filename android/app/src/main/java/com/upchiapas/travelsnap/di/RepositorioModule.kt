@@ -2,6 +2,7 @@ package com.upchiapas.travelsnap.di
 
 import com.upchiapas.travelsnap.data.repository.AuthRepositoryImpl
 import com.upchiapas.travelsnap.data.repository.ContactoRepositoryImpl
+import com.upchiapas.travelsnap.data.repository.InteraccionRepositoryImpl
 import com.upchiapas.travelsnap.data.repository.LugarRepositoryImpl
 import com.upchiapas.travelsnap.data.repository.DispositivoRepositoryImpl
 import com.upchiapas.travelsnap.data.repository.UbicacionRepositoryImpl
@@ -11,6 +12,7 @@ import com.upchiapas.travelsnap.domain.repository.DispositivoRepository
 import com.upchiapas.travelsnap.domain.repository.UbicacionRepository
 import com.upchiapas.travelsnap.domain.repository.VisitaRepository
 import com.upchiapas.travelsnap.domain.repository.ContactoRepository
+import com.upchiapas.travelsnap.domain.repository.InteraccionRepository
 import com.upchiapas.travelsnap.domain.repository.LugarRepository
 import dagger.Binds
 import dagger.Module
@@ -45,4 +47,8 @@ abstract class RepositorioModule {
     @Binds
     @Singleton
     abstract fun bindDispositivoRepository(impl: DispositivoRepositoryImpl): DispositivoRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindInteraccionRepository(impl: InteraccionRepositoryImpl): InteraccionRepository
 }

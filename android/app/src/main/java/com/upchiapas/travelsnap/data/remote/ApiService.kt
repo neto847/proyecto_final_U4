@@ -12,6 +12,11 @@ import com.upchiapas.travelsnap.data.remote.dto.CheckinRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.CheckinResponseDto
 import com.upchiapas.travelsnap.data.remote.dto.DispositivoRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.FotoDto
+import com.upchiapas.travelsnap.data.remote.dto.CalificacionDto
+import com.upchiapas.travelsnap.data.remote.dto.CalificacionRequestDto
+import com.upchiapas.travelsnap.data.remote.dto.ComentarioDto
+import com.upchiapas.travelsnap.data.remote.dto.ComentarioRequestDto
+import com.upchiapas.travelsnap.data.remote.dto.PromedioLugarDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
@@ -77,4 +82,28 @@ interface ApiService {
 
     @DELETE("devices/{token}")
     suspend fun quitarDispositivo(@Path("token") token: String)
+
+    @GET("places/{id}/comments")
+    suspend fun comentarios(@Path("id") id: Int): List<ComentarioDto>
+
+    @POST("places/{id}/comments")
+    suspend fun comentar(@Path("id") id: Int, @Body datos: ComentarioRequestDto): ComentarioDto
+
+    @GET("places/{id}/rating")
+    suspend fun calificacion(@Path("id") id: Int): CalificacionDto
+
+    @PUT("places/{id}/rating")
+    suspend fun calificar(@Path("id") id: Int, @Body datos: CalificacionRequestDto): CalificacionDto
+
+    @GET("users/me/favorites")
+    suspend fun misFavoritos(): List<LugarDto>
+
+    @PUT("places/{id}/favorite")
+    suspend fun marcarFavorito(@Path("id") id: Int)
+
+    @DELETE("places/{id}/favorite")
+    suspend fun quitarFavorito(@Path("id") id: Int)
+
+    @GET("places/ratings")
+    suspend fun promedios(): List<PromedioLugarDto>
 }

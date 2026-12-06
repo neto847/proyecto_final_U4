@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.upchiapas.travelsnap.domain.model.Lugar
 import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.usecase.EliminarLugarUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerComentariosUseCase
+import com.upchiapas.travelsnap.domain.usecase.PublicarComentarioUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarUsuarioIdUseCase
 import com.upchiapas.travelsnap.presentation.UbicacionHelper
@@ -62,7 +64,9 @@ class DetalleLugarViewModel @Inject constructor(
     observarLugar: ObservarLugarUseCase,
     observarUsuarioId: ObservarUsuarioIdUseCase,
     private val eliminarLugar: EliminarLugarUseCase,
-    private val ubicacionHelper: UbicacionHelper
+    private val ubicacionHelper: UbicacionHelper,
+    private val obtenerComentarios: ObtenerComentariosUseCase,
+    private val publicarComentarioApi: PublicarComentarioUseCase
 ) : ViewModel() {
 
     private val lugarId: Int = checkNotNull(savedStateHandle["id"])
@@ -89,6 +93,15 @@ class DetalleLugarViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = DetalleUiState()
     )
+
+    init {
+        viewModelScope.launch {
+            val r = obtenerComentarios(lugarId)
+            if (r is Resultado.Exito) {
+                local.update { it.copy(comentarios = r.dato.map { c -> ComentarioUi(c.id, c.autor, c.texto) }) }
+            }
+        }
+    }
 
     fun calcularRutaHacia(destinoLat: Double, destinoLon: Double) {
         viewModelScope.launch {
@@ -154,16 +167,18 @@ class DetalleLugarViewModel @Inject constructor(
     fun publicarComentario() {
         val texto = local.value.nuevoComentario.trim()
         if (texto.isEmpty()) return
-        local.update {
-            val nuevo = ComentarioUi(
-                id = it.comentarios.size + 1,
-                autor = "Usuario",
-                texto = texto
-            )
-            it.copy(
-                comentarios = listOf(nuevo) + it.comentarios,
-                nuevoComentario = ""
-            )
+        viewModelScope.launch {
+            val r = publicarComentarioApi(lugarId, texto)
+            local.update {
+                when (r) {
+                    is Resultado.Exito -> it.copy(
+                        comentarios = listOf(ComentarioUi(r.dato.id, r.dato.autor, r.dato.texto)) + it.comentarios,
+                        nuevoComentario = "",
+                        error = null
+                    )
+                    is Resultado.Error -> it.copy(error = r.mensaje)
+                }
+            }
         }
     }
 

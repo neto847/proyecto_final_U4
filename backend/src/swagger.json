@@ -1,65 +1,889 @@
 {
   "openapi": "3.0.3",
-  "info": { "title": "TravelSnap API", "version": "1.0.0", "description": "API del Proyecto Integrador Unidad 4. Las rutas con candado piden el header Authorization: Bearer <token>." },
+  "info": {
+    "title": "TravelSnap API",
+    "version": "1.0.0",
+    "description": "API del Proyecto Integrador Unidad 4. Las rutas con candado piden el header Authorization: Bearer <token>."
+  },
   "components": {
-    "securitySchemes": { "jwt": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } },
+    "securitySchemes": {
+      "jwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "schemas": {
-      "Error": { "type": "object", "properties": { "error": { "type": "string" } } },
-      "Lugar": { "type": "object", "properties": { "id": { "type": "integer" }, "nombre": { "type": "string" }, "descripcion": { "type": "string" }, "latitud": { "type": "number" }, "longitud": { "type": "number" }, "guia_id": { "type": "integer" } } },
-      "LugarEntrada": { "type": "object", "required": ["nombre", "descripcion", "latitud", "longitud"], "properties": { "nombre": { "type": "string" }, "descripcion": { "type": "string" }, "latitud": { "type": "number" }, "longitud": { "type": "number" } } },
-      "Coordenadas": { "type": "object", "required": ["latitud", "longitud"], "properties": { "latitud": { "type": "number" }, "longitud": { "type": "number" } } }
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Lugar": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "latitud": {
+            "type": "number"
+          },
+          "longitud": {
+            "type": "number"
+          },
+          "guia_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "LugarEntrada": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "descripcion",
+          "latitud",
+          "longitud"
+        ],
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "latitud": {
+            "type": "number"
+          },
+          "longitud": {
+            "type": "number"
+          }
+        }
+      },
+      "Coordenadas": {
+        "type": "object",
+        "required": [
+          "latitud",
+          "longitud"
+        ],
+        "properties": {
+          "latitud": {
+            "type": "number"
+          },
+          "longitud": {
+            "type": "number"
+          }
+        }
+      }
     }
   },
   "paths": {
-    "/auth/register": { "post": { "tags": ["Auth"], "summary": "Registrar usuario (rol explorador o guia)",
-      "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["nombre", "correo", "password", "rol"], "properties": { "nombre": { "type": "string" }, "correo": { "type": "string" }, "password": { "type": "string" }, "rol": { "type": "string", "enum": ["explorador", "guia"] } } } } } },
-      "responses": { "201": { "description": "Usuario creado" }, "400": { "description": "Datos invalidos" }, "409": { "description": "Correo repetido" } } } },
-    "/auth/login": { "post": { "tags": ["Auth"], "summary": "Iniciar sesion, devuelve token y usuario",
-      "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["correo", "password"], "properties": { "correo": { "type": "string" }, "password": { "type": "string" } } } } } },
-      "responses": { "200": { "description": "Token JWT y datos del usuario" }, "401": { "description": "Datos incorrectos" } } } },
-    "/users/me": { "get": { "tags": ["Usuarios"], "summary": "Mi perfil", "security": [{ "jwt": [] }],
-      "responses": { "200": { "description": "Datos del usuario" }, "401": { "description": "Sin token o vencido" } } } },
-    "/contact": { "post": { "tags": ["Contacto"], "summary": "Enviar mensaje de contacto",
-      "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["nombre", "correo", "mensaje"], "properties": { "nombre": { "type": "string" }, "correo": { "type": "string" }, "mensaje": { "type": "string" } } } } } },
-      "responses": { "201": { "description": "Mensaje recibido" }, "400": { "description": "Faltan datos" } } } },
-    "/devices": { "post": { "tags": ["Dispositivos"], "summary": "Registrar token FCM al iniciar sesion", "security": [{ "jwt": [] }],
-      "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["token"], "properties": { "token": { "type": "string" } } } } } },
-      "responses": { "201": { "description": "Registrado" }, "400": { "description": "Falta token" }, "401": { "description": "Sin token" } } } },
-    "/devices/{token}": { "delete": { "tags": ["Dispositivos"], "summary": "Desasociar dispositivo al cerrar sesion", "security": [{ "jwt": [] }],
-      "parameters": [{ "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "responses": { "204": { "description": "Desasociado" } } } },
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Registrar usuario (rol explorador o guia)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nombre",
+                  "correo",
+                  "password",
+                  "rol"
+                ],
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  },
+                  "correo": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "rol": {
+                    "type": "string",
+                    "enum": [
+                      "explorador",
+                      "guia"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado"
+          },
+          "400": {
+            "description": "Datos invalidos"
+          },
+          "409": {
+            "description": "Correo repetido"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Iniciar sesion, devuelve token y usuario",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "correo",
+                  "password"
+                ],
+                "properties": {
+                  "correo": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token JWT y datos del usuario"
+          },
+          "401": {
+            "description": "Datos incorrectos"
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Mi perfil",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Datos del usuario"
+          },
+          "401": {
+            "description": "Sin token o vencido"
+          }
+        }
+      }
+    },
+    "/contact": {
+      "post": {
+        "tags": [
+          "Contacto"
+        ],
+        "summary": "Enviar mensaje de contacto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nombre",
+                  "correo",
+                  "mensaje"
+                ],
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  },
+                  "correo": {
+                    "type": "string"
+                  },
+                  "mensaje": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensaje recibido"
+          },
+          "400": {
+            "description": "Faltan datos"
+          }
+        }
+      }
+    },
+    "/devices": {
+      "post": {
+        "tags": [
+          "Dispositivos"
+        ],
+        "summary": "Registrar token FCM al iniciar sesion",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrado"
+          },
+          "400": {
+            "description": "Falta token"
+          },
+          "401": {
+            "description": "Sin token"
+          }
+        }
+      }
+    },
+    "/devices/{token}": {
+      "delete": {
+        "tags": [
+          "Dispositivos"
+        ],
+        "summary": "Desasociar dispositivo al cerrar sesion",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Desasociado"
+          }
+        }
+      }
+    },
     "/places": {
-      "get": { "tags": ["Lugares"], "summary": "Lista de lugares (filtro opcional q)", "security": [{ "jwt": [] }],
-        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
-        "responses": { "200": { "description": "Lista", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Lugar" } } } } }, "401": { "description": "Sin token" } } },
-      "post": { "tags": ["Lugares"], "summary": "Crear lugar (solo guia). Manda push a exploradores", "security": [{ "jwt": [] }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LugarEntrada" } } } },
-        "responses": { "201": { "description": "Lugar creado" }, "400": { "description": "Datos invalidos" }, "401": { "description": "Sin token" }, "403": { "description": "No eres guia" } } } },
+      "get": {
+        "tags": [
+          "Lugares"
+        ],
+        "summary": "Lista de lugares (filtro opcional q)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Lugar"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin token"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Lugares"
+        ],
+        "summary": "Crear lugar (solo guia). Manda push a exploradores",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LugarEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lugar creado"
+          },
+          "400": {
+            "description": "Datos invalidos"
+          },
+          "401": {
+            "description": "Sin token"
+          },
+          "403": {
+            "description": "No eres guia"
+          }
+        }
+      }
+    },
     "/places/{id}": {
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
-      "get": { "tags": ["Lugares"], "summary": "Detalle de un lugar", "security": [{ "jwt": [] }],
-        "responses": { "200": { "description": "Lugar" }, "404": { "description": "No existe" } } },
-      "put": { "tags": ["Lugares"], "summary": "Editar lugar (solo guia dueno)", "security": [{ "jwt": [] }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LugarEntrada" } } } },
-        "responses": { "200": { "description": "Actualizado" }, "403": { "description": "No eres el dueno" }, "404": { "description": "No existe" } } },
-      "delete": { "tags": ["Lugares"], "summary": "Eliminar lugar (solo guia dueno)", "security": [{ "jwt": [] }],
-        "responses": { "204": { "description": "Eliminado" }, "403": { "description": "No eres el dueno" }, "404": { "description": "No existe" } } } },
-    "/places/{id}/checkin": { "post": { "tags": ["Check-in"], "summary": "Check-in (a menos de 100 m)", "security": [{ "jwt": [] }],
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
-      "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Coordenadas" } } } },
-      "responses": { "201": { "description": "Check-in registrado" }, "400": { "description": "Estas muy lejos" }, "403": { "description": "Debes iniciar sesion" }, "404": { "description": "No existe" } } } },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Lugares"
+        ],
+        "summary": "Detalle de un lugar",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lugar"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Lugares"
+        ],
+        "summary": "Editar lugar (solo guia dueno)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LugarEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Actualizado"
+          },
+          "403": {
+            "description": "No eres el dueno"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Lugares"
+        ],
+        "summary": "Eliminar lugar (solo guia dueno)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminado"
+          },
+          "403": {
+            "description": "No eres el dueno"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
+    "/places/{id}/checkin": {
+      "post": {
+        "tags": [
+          "Check-in"
+        ],
+        "summary": "Check-in (a menos de 100 m)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Coordenadas"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Check-in registrado"
+          },
+          "400": {
+            "description": "Estas muy lejos"
+          },
+          "403": {
+            "description": "Debes iniciar sesion"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
     "/places/{id}/photos": {
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
-      "get": { "tags": ["Fotos"], "summary": "Mis fotos de un lugar (usuario)", "security": [{ "jwt": [] }],
-        "responses": { "200": { "description": "Lista de fotos con url" }, "403": { "description": "Debes iniciar sesion" } } },
-      "post": { "tags": ["Fotos"], "summary": "Subir foto (con check-in)", "security": [{ "jwt": [] }],
-        "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["foto"], "properties": { "foto": { "type": "string", "format": "binary" }, "latitud": { "type": "number" }, "longitud": { "type": "number" } } } } } },
-        "responses": { "201": { "description": "Foto guardada" }, "400": { "description": "Falta la foto" }, "403": { "description": "Sin check-in" }, "404": { "description": "No existe" } } } },
-    "/photos/{id}/image": { "get": { "tags": ["Fotos"], "summary": "Imagen de una foto",
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
-      "responses": { "200": { "description": "Imagen" }, "404": { "description": "No existe" } } } },
-    "/photos/{id}": { "delete": { "tags": ["Fotos"], "summary": "Borrar mi foto (dueno)", "security": [{ "jwt": [] }],
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
-      "responses": { "204": { "description": "Borrada" }, "403": { "description": "No es tuya" }, "404": { "description": "No existe" } } } }
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Fotos"
+        ],
+        "summary": "Mis fotos de un lugar (usuario)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de fotos con url"
+          },
+          "403": {
+            "description": "Debes iniciar sesion"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fotos"
+        ],
+        "summary": "Subir foto (con check-in)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "foto"
+                ],
+                "properties": {
+                  "foto": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "latitud": {
+                    "type": "number"
+                  },
+                  "longitud": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Foto guardada"
+          },
+          "400": {
+            "description": "Falta la foto"
+          },
+          "403": {
+            "description": "Sin check-in"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
+    "/photos/{id}/image": {
+      "get": {
+        "tags": [
+          "Fotos"
+        ],
+        "summary": "Imagen de una foto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imagen"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
+    "/photos/{id}": {
+      "delete": {
+        "tags": [
+          "Fotos"
+        ],
+        "summary": "Borrar mi foto (dueno)",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Borrada"
+          },
+          "403": {
+            "description": "No es tuya"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
+    "/places/{id}/comments": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Comentarios"
+        ],
+        "summary": "Comentarios de un lugar (publico)",
+        "responses": {
+          "200": {
+            "description": "Lista de comentarios con autor"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Comentarios"
+        ],
+        "summary": "Publicar un comentario",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "texto"
+                ],
+                "properties": {
+                  "texto": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Comentario creado"
+          },
+          "400": {
+            "description": "Texto vacio o muy largo"
+          },
+          "401": {
+            "description": "Falta el token"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
+    "/places/{id}/rating": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Calificaciones"
+        ],
+        "summary": "Promedio y total de calificaciones (con token incluye la mia)",
+        "responses": {
+          "200": {
+            "description": "promedio, total y mia"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Calificaciones"
+        ],
+        "summary": "Calificar un lugar de 1 a 5 estrellas",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "estrellas"
+                ],
+                "properties": {
+                  "estrellas": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nuevo resumen"
+          },
+          "400": {
+            "description": "Estrellas no validas"
+          },
+          "401": {
+            "description": "Falta el token"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      }
+    },
+    "/places/{id}/favorite": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "Marcar como favorito",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Guardado"
+          },
+          "401": {
+            "description": "Falta el token"
+          },
+          "404": {
+            "description": "No existe"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "Quitar de favoritos",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Quitado"
+          },
+          "401": {
+            "description": "Falta el token"
+          }
+        }
+      }
+    },
+    "/users/me/favorites": {
+      "get": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "Mis lugares favoritos",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de lugares"
+          },
+          "401": {
+            "description": "Falta el token"
+          }
+        }
+      }
+    },
+    "/places/ratings": {
+      "get": {
+        "tags": [
+          "Calificaciones"
+        ],
+        "summary": "Promedio de todos los lugares calificados (publico)",
+        "responses": {
+          "200": {
+            "description": "Lista de lugar_id, promedio y total"
+          }
+        }
+      }
+    }
   }
 }
