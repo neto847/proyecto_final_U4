@@ -7,6 +7,7 @@ import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.usecase.CrearLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.EditarLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObservarLugarUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerUbicacionUseCase
 import com.upchiapas.travelsnap.presentation.validarNoVacio
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ data class FormularioUiState(
     val errorLatitud: String? = null,
     val errorLongitud: String? = null,
     val errorServidor: String? = null,
+    val buscandoUbicacion: Boolean = false,
     val cargando: Boolean = false,
     val guardado: Boolean = false
 )
@@ -38,7 +40,8 @@ class FormularioLugarViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observarLugar: ObservarLugarUseCase,
     private val crearLugar: CrearLugarUseCase,
-    private val editarLugar: EditarLugarUseCase
+    private val editarLugar: EditarLugarUseCase,
+    private val obtenerUbicacion: ObtenerUbicacionUseCase
 ) : ViewModel() {
 
     private val lugarId: Int = savedStateHandle["id"] ?: 0
@@ -66,8 +69,41 @@ class FormularioLugarViewModel @Inject constructor(
 
     fun cambiarNombre(v: String) = _uiState.update { it.copy(nombre = v, errorNombre = null) }
     fun cambiarDescripcion(v: String) = _uiState.update { it.copy(descripcion = v, errorDescripcion = null) }
-    fun cambiarLatitud(v: String) = _uiState.update { it.copy(latitud = v, errorLatitud = null) }
+    fun cambiarLatitud(v: String) {
+        // si pegan "16.75, -93.11" (como lo copia Google Maps) se llenan las dos
+        val partes = v.split(",").map { it.trim() }
+        val lat = partes.getOrNull(0)?.toDoubleOrNull()
+        val lon = partes.getOrNull(1)?.toDoubleOrNull()
+        if (partes.size == 2 && lat != null && lon != null) {
+            _uiState.update {
+                it.copy(latitud = lat.toString(), longitud = lon.toString(), errorLatitud = null, errorLongitud = null)
+            }
+        } else {
+            _uiState.update { it.copy(latitud = v, errorLatitud = null) }
+        }
+    }
     fun cambiarLongitud(v: String) = _uiState.update { it.copy(longitud = v, errorLongitud = null) }
+
+    // llena latitud y longitud con el GPS (se llama cuando ya hay permiso)
+    fun usarMiUbicacion() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(buscandoUbicacion = true, errorServidor = null) }
+            val ubicacion = obtenerUbicacion()
+            _uiState.update {
+                if (ubicacion == null) {
+                    it.copy(buscandoUbicacion = false, errorServidor = "No se pudo obtener tu ubicación. ¿Está activo el GPS?")
+                } else {
+                    it.copy(
+                        buscandoUbicacion = false,
+                        latitud = ubicacion.latitud.toString(),
+                        longitud = ubicacion.longitud.toString(),
+                        errorLatitud = null,
+                        errorLongitud = null
+                    )
+                }
+            }
+        }
+    }
 
     // acepta coma o punto como separador decimal
     private fun comoNumero(texto: String): Double? = texto.trim().replace(',', '.').toDoubleOrNull()

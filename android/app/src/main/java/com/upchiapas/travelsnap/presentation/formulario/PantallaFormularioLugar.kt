@@ -1,5 +1,6 @@
 package com.upchiapas.travelsnap.presentation.formulario
 
+import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.upchiapas.travelsnap.presentation.permisos.rememberPedirPermiso
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +37,11 @@ fun PantallaFormularioLugar(
     viewModel: FormularioLugarViewModel = hiltViewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val pedirUbicacion = rememberPedirPermiso(
+        permiso = Manifest.permission.ACCESS_FINE_LOCATION,
+        motivo = "Usamos tu ubicación para llenar las coordenadas del lugar donde estás."
+    ) { concedido -> if (concedido) viewModel.usarMiUbicacion() }
 
     // al guardar bien regresamos a la pantalla anterior
     LaunchedEffect(estado.guardado) {
@@ -73,6 +81,21 @@ fun PantallaFormularioLugar(
                 supportingText = { estado.errorDescripcion?.let { Text(it) } },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(
+                onClick = pedirUbicacion,
+                enabled = !estado.buscandoUbicacion,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (estado.buscandoUbicacion) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Usar mi ubicación actual")
+                }
+            }
+            Text(
+                "Tip: también puedes pegar las coordenadas de Google Maps (16.75, -93.11) en Latitud.",
+                style = MaterialTheme.typography.bodySmall
             )
             OutlinedTextField(
                 value = estado.latitud,
