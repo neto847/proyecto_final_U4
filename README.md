@@ -51,14 +51,15 @@ Para las notificaciones push guarda la clave de cuenta de servicio de Firebase c
 ### 2. App
 1. Abre la carpeta `android/` con Android Studio.
 2. Pon el archivo `google-services.json` de Firebase en `android/app/` (ya viene en el repo).
-3. Cambia la dirección de la API en `android/app/build.gradle.kts`:
+3. (Solo si quieres usar la API local) cambia la dirección en `android/app/build.gradle.kts`:
    ```
    buildConfigField("String", "API_URL", "\"http://TU-IP:3000/\"")
    ```
    Si pruebas con el teléfono, usa la IP de tu PC en la misma Wi-Fi (`ipconfig`). Esa misma IP debe estar en `android/app/src/main/res/xml/network_security_config.xml`. Con el emulador se usa `10.0.2.2`.
 4. Ejecuta la app (Run).
 
-Cuando la API esté desplegada con HTTPS, `API_URL` será la URL pública y ya no se necesita la configuración de tráfico sin cifrar.
+## API desplegada
+La API corre en AWS EC2 con HTTPS: `https://travelsnap.duckdns.org` (Swagger en `/docs`). La app ya apunta ahí por defecto. Para desarrollar con la API local cambia `API_URL` a `http://TU-IP:3000/` y agrega esa IP en un `network_security_config.xml` que permita tráfico sin cifrar. Pasos de despliegue en `deploy/README.md`.
 
 ### 3. Pruebas unitarias de la app
 ```

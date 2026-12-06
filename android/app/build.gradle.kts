@@ -22,9 +22,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Direccion de la API. Mientras no este desplegada es la IP de mi PC.
-        // Cuando se despliegue se cambia por la URL https://...
-        buildConfigField("String", "API_URL", "\"http://192.168.0.38:3000/\"")
+        // Direccion de la API desplegada en AWS (HTTPS).
+        buildConfigField("String", "API_URL", "\"https://travelsnap.duckdns.org/\"")
     }
 
     buildTypes {
