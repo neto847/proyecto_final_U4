@@ -352,13 +352,16 @@ fun PantallaListaLugares(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FloatingActionButton(
-                onClick = onNuevo,
-                shape = CircleShape,
-                containerColor = AzulPrincipal,
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Rounded.PhotoCamera, contentDescription = "Publicar punto")
+            // solo el guía publica lugares
+            if (rol == Rol.GUIA) {
+                FloatingActionButton(
+                    onClick = onNuevo,
+                    shape = CircleShape,
+                    containerColor = AzulPrincipal,
+                    contentColor = Color.White
+                ) {
+                    Icon(Icons.Rounded.PhotoCamera, contentDescription = "Publicar punto")
+                }
             }
 
             SmallFloatingActionButton(

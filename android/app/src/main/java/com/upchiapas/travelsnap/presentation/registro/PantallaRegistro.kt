@@ -96,10 +96,10 @@ fun PantallaRegistro(
         // elegir el rol
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(
-                selected = estado.rol == Rol.VIAJERO,
-                onClick = { viewModel.cambiarRol(Rol.VIAJERO) }
+                selected = estado.rol == Rol.EXPLORADOR,
+                onClick = { viewModel.cambiarRol(Rol.EXPLORADOR) }
             )
-            Text("Viajero")
+            Text("Explorador")
             RadioButton(
                 selected = estado.rol == Rol.GUIA,
                 onClick = { viewModel.cambiarRol(Rol.GUIA) }

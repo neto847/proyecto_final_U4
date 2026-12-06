@@ -8,5 +8,5 @@ fun UsuarioDto.toDomain(): Usuario = Usuario(
     id = id,
     nombre = nombre,
     correo = correo,
-    rol = Rol.desdeTexto(rol) ?: Rol.VIAJERO
+    rol = Rol.desdeTexto(rol) ?: Rol.EXPLORADOR
 )

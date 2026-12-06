@@ -20,7 +20,7 @@ data class RegistroUiState(
     val nombre: String = "",
     val correo: String = "",
     val password: String = "",
-    val rol: Rol = Rol.VIAJERO,
+    val rol: Rol = Rol.EXPLORADOR,
     val errorNombre: String? = null,
     val errorCorreo: String? = null,
     val errorPassword: String? = null,

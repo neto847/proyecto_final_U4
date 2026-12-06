@@ -6,6 +6,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,10 +26,12 @@ import com.upchiapas.travelsnap.presentation.inicio.InicioUiState
 import com.upchiapas.travelsnap.presentation.inicio.InicioViewModel
 import com.upchiapas.travelsnap.presentation.login.PantallaLogin
 import com.upchiapas.travelsnap.presentation.lugares.PantallaListaLugares
+import com.upchiapas.travelsnap.presentation.mislugares.PantallaMisLugares
 import com.upchiapas.travelsnap.presentation.registro.PantallaRegistro
 
 object Rutas {
     const val EXPLORAR = "explorar"
+    const val MIS_LUGARES = "mis_lugares"
     const val LOGIN = "login"
     const val REGISTRO = "registro"
     const val CONTACTO = "contacto"
@@ -51,21 +56,37 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
     val rolActual: Rol? = (estado as? InicioUiState.ConSesion)?.rol
     val navController = rememberNavController()
 
-    // Si el usuario inicia sesion desde LOGIN o REGISTRO, regresa automatico al mapa
+    // pantalla principal segun el rol: el guia ve sus lugares, el explorador el mapa
+    fun inicioDe(rol: Rol?) = when (rol) {
+        Rol.GUIA -> Rutas.MIS_LUGARES
+        Rol.EXPLORADOR -> Rutas.EXPLORAR
+        null -> Rutas.LOGIN
+    }
+    val destinoInicial = remember { inicioDe(rolActual) }
+    var tuvoSesion by remember { mutableStateOf(rolActual != null) }
+
     LaunchedEffect(estado) {
         val rutaActual = navController.currentDestination?.route
-        if (estado is InicioUiState.ConSesion &&
-            (rutaActual == Rutas.LOGIN || rutaActual == Rutas.REGISTRO)
-        ) {
-            navController.navigate(Rutas.EXPLORAR) {
-                popUpTo(Rutas.EXPLORAR) { inclusive = true }
+        if (estado is InicioUiState.ConSesion) {
+            tuvoSesion = true
+            // inicio de sesion: se va a la pantalla de su rol
+            if (rutaActual == Rutas.LOGIN || rutaActual == Rutas.REGISTRO) {
+                navController.navigate(inicioDe(rolActual)) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        } else if (tuvoSesion) {
+            // cerrar sesion o token vencido (401): de regreso al login sin poder volver
+            tuvoSesion = false
+            navController.navigate(Rutas.LOGIN) {
+                popUpTo(0) { inclusive = true }
             }
         }
     }
 
     val argumentoId = listOf(navArgument("id") { type = NavType.IntType })
 
-    NavHost(navController = navController, startDestination = Rutas.EXPLORAR) {
+    NavHost(navController = navController, startDestination = destinoInicial) {
         composable(Rutas.EXPLORAR) {
             PantallaListaLugares(
                 rol = rolActual,
@@ -82,8 +103,19 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
                 onCerrarSesion = viewModel::cerrarSesion
             )
         }
+        composable(Rutas.MIS_LUGARES) {
+            PantallaMisLugares(
+                onNuevo = { navController.navigate(Rutas.formulario(0)) },
+                onEditar = { id -> navController.navigate(Rutas.formulario(id)) },
+                onDetalle = { id -> navController.navigate(Rutas.detalle(id)) },
+                onVerMapa = { navController.navigate(Rutas.EXPLORAR) },
+                onContacto = { navController.navigate(Rutas.CONTACTO) },
+                onCerrarSesion = viewModel::cerrarSesion
+            )
+        }
         composable(Rutas.LOGIN) {
             PantallaLogin(
+                onInvitado = { navController.navigate(Rutas.EXPLORAR) },
                 onRegistro = { navController.navigate(Rutas.REGISTRO) },
                 onContacto = { navController.navigate(Rutas.CONTACTO) }
             )

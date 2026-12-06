@@ -1,7 +1,7 @@
 package com.upchiapas.travelsnap.domain.model
 
 enum class Rol(val texto: String) {
-    VIAJERO("viajero"),
+    EXPLORADOR("explorador"),
     GUIA("guia");
 
     companion object {

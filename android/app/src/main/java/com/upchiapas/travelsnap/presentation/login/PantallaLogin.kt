@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun PantallaLogin(
     onRegistro: () -> Unit,
     onContacto: () -> Unit,
+    onInvitado: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -88,6 +89,7 @@ fun PantallaLogin(
         }
 
         TextButton(onClick = onRegistro) { Text("¿No tienes cuenta? Regístrate") }
+        TextButton(onClick = onInvitado) { Text("Entrar como invitado") }
         TextButton(onClick = onContacto) { Text("Contáctame") }
     }
 }
