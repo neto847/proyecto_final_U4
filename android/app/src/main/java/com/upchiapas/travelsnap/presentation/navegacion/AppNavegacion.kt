@@ -27,7 +27,9 @@ import com.upchiapas.travelsnap.presentation.inicio.InicioViewModel
 import com.upchiapas.travelsnap.presentation.login.PantallaLogin
 import com.upchiapas.travelsnap.presentation.lugares.PantallaListaLugares
 import com.upchiapas.travelsnap.presentation.mislugares.PantallaMisLugares
+import com.upchiapas.travelsnap.presentation.permisos.PedirPermisoNotificaciones
 import com.upchiapas.travelsnap.presentation.registro.PantallaRegistro
+import com.upchiapas.travelsnap.presentation.visita.PantallaVisita
 
 object Rutas {
     const val EXPLORAR = "explorar"
@@ -37,13 +39,19 @@ object Rutas {
     const val CONTACTO = "contacto"
     const val DETALLE = "detalle/{id}"
     const val FORMULARIO = "formulario/{id}"
+    const val VISITA = "visita/{id}"
 
     fun detalle(id: Int) = "detalle/$id"
     fun formulario(id: Int) = "formulario/$id"
+    fun visita(id: Int) = "visita/$id"
 }
 
 @Composable
-fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
+fun AppNavegacion(
+    lugarDePush: Int? = null,
+    onPushAtendida: () -> Unit = {},
+    viewModel: InicioViewModel = hiltViewModel()
+) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (estado is InicioUiState.Cargando) {
@@ -83,6 +91,17 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
             }
         }
     }
+
+    // el usuario toco una notificacion: abre el lugar (si tiene sesion)
+    LaunchedEffect(lugarDePush, estado) {
+        if (lugarDePush != null && estado is InicioUiState.ConSesion) {
+            navController.navigate(Rutas.detalle(lugarDePush))
+            onPushAtendida()
+        }
+    }
+
+    // Android 13+: pedir permiso para mostrar notificaciones al tener sesion
+    PedirPermisoNotificaciones(activo = rolActual != null)
 
     val argumentoId = listOf(navArgument("id") { type = NavType.IntType })
 
@@ -131,8 +150,12 @@ fun AppNavegacion(viewModel: InicioViewModel = hiltViewModel()) {
                 rol = rolActual,
                 onVolver = { navController.popBackStack() },
                 onEditar = { id -> navController.navigate(Rutas.formulario(id)) },
-                onIrALogin = { navController.navigate(Rutas.LOGIN) }
+                onIrALogin = { navController.navigate(Rutas.LOGIN) },
+                onVisita = { id -> navController.navigate(Rutas.visita(id)) }
             )
+        }
+        composable(Rutas.VISITA, arguments = argumentoId) {
+            PantallaVisita(onVolver = { navController.popBackStack() })
         }
         composable(Rutas.FORMULARIO, arguments = argumentoId) {
             PantallaFormularioLugar(onVolver = { navController.popBackStack() })

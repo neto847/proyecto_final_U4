@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "987209179476",
+    "project_id": "travelsnap-14a73",
+    "storage_bucket": "travelsnap-14a73.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:987209179476:android:d2b8ae320f22a232e228c1",
+        "android_client_info": {
+          "package_name": "com.upchiapas.travelsnap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGwCaxNaP7edGPFyTpcUzsyGdLJMLtp5E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

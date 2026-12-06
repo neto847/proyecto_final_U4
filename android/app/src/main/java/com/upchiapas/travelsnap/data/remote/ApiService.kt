@@ -8,7 +8,16 @@ import com.upchiapas.travelsnap.data.remote.dto.LugarRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.MensajeDto
 import com.upchiapas.travelsnap.data.remote.dto.RegistroRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.UsuarioDto
+import com.upchiapas.travelsnap.data.remote.dto.CheckinRequestDto
+import com.upchiapas.travelsnap.data.remote.dto.CheckinResponseDto
+import com.upchiapas.travelsnap.data.remote.dto.DispositivoRequestDto
+import com.upchiapas.travelsnap.data.remote.dto.FotoDto
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -41,4 +50,31 @@ interface ApiService {
 
     @DELETE("places/{id}")
     suspend fun eliminarLugar(@Path("id") id: Int)
+
+    @POST("places/{id}/checkin")
+    suspend fun checkin(@Path("id") id: Int, @Body datos: CheckinRequestDto): CheckinResponseDto
+
+    @GET("places/{id}/photos")
+    suspend fun fotos(@Path("id") id: Int): List<FotoDto>
+
+    @Multipart
+    @POST("places/{id}/photos")
+    suspend fun subirFoto(
+        @Path("id") id: Int,
+        @Part foto: MultipartBody.Part,
+        @Part("latitud") latitud: RequestBody?,
+        @Part("longitud") longitud: RequestBody?
+    ): FotoDto
+
+    @DELETE("photos/{id}")
+    suspend fun borrarFoto(@Path("id") id: Int)
+
+    @GET("photos/{id}/image")
+    suspend fun imagenFoto(@Path("id") id: Int): ResponseBody
+
+    @POST("devices")
+    suspend fun registrarDispositivo(@Body datos: DispositivoRequestDto): MensajeDto
+
+    @DELETE("devices/{token}")
+    suspend fun quitarDispositivo(@Path("token") token: String)
 }

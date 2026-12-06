@@ -54,6 +54,7 @@ fun PantallaDetalleLugar(
     onVolver: () -> Unit,
     onEditar: (Int) -> Unit,
     onIrALogin: () -> Unit,
+    onVisita: (Int) -> Unit,
     viewModel: DetalleLugarViewModel = hiltViewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -130,6 +131,16 @@ fun PantallaDetalleLugar(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Iniciar navegación GPS")
+                }
+
+                // check-in, brujula y foto de mi visita
+                if (rol != null) {
+                    OutlinedButton(
+                        onClick = { onVisita(lugar.id) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Registrar mi visita")
+                    }
                 }
 
                 estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -10,13 +10,15 @@ import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.model.Rol
 import com.upchiapas.travelsnap.domain.model.Usuario
 import com.upchiapas.travelsnap.domain.repository.AuthRepository
+import com.upchiapas.travelsnap.domain.repository.DispositivoRepository
 import com.upchiapas.travelsnap.domain.repository.SesionRepository
 import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
     private val api: ApiService,
     private val sesion: SesionRepository,
-    private val lugarDao: LugarDao
+    private val lugarDao: LugarDao,
+    private val dispositivo: DispositivoRepository
 ) : AuthRepository {
 
     override suspend fun login(correo: String, password: String): Resultado<Usuario> {
@@ -26,6 +28,8 @@ class AuthRepositoryImpl @Inject constructor(
                 val usuario = r.dato.usuario.toDomain()
                 // guardamos token, rol e id, asi la sesion sigue al reabrir la app
                 sesion.guardar(r.dato.token, usuario.rol, usuario.id)
+                // para recibir las notificaciones push de este usuario
+                dispositivo.registrar()
                 Resultado.Exito(usuario)
             }
             is Resultado.Error -> r
@@ -43,6 +47,8 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun cerrarSesion() {
+        // primero se quita el dispositivo, todavia hay token para hablar con la API
+        dispositivo.quitar()
         sesion.limpiar()
         // los lugares guardados en el telefono tambien se borran
         lugarDao.borrarTodos()
