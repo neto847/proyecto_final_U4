@@ -48,3 +48,8 @@ data class MensajeDto(
 data class ErrorDto(
     val error: String
 )
+
+@Serializable
+data class ActualizarPerfilRequestDto(
+    val nombre: String
+)

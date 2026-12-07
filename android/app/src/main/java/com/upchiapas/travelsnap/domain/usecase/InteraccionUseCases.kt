@@ -23,6 +23,10 @@ class ObtenerFavoritosUseCase @Inject constructor(private val repo: InteraccionR
     suspend operator fun invoke() = repo.favoritos()
 }
 
+class ObtenerLugaresFavoritosUseCase @Inject constructor(private val repo: InteraccionRepository) {
+    suspend operator fun invoke() = repo.lugaresFavoritos()
+}
+
 class CambiarFavoritoUseCase @Inject constructor(private val repo: InteraccionRepository) {
     suspend operator fun invoke(lugarId: Int, favorito: Boolean) = repo.cambiarFavorito(lugarId, favorito)
 }

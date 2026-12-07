@@ -2,23 +2,30 @@ package com.upchiapas.travelsnap.presentation.lugares
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.upchiapas.travelsnap.domain.model.Coordenada
+import com.upchiapas.travelsnap.domain.model.Foto
 import com.upchiapas.travelsnap.domain.model.Lugar
 import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.usecase.ActualizarLugaresUseCase
+import com.upchiapas.travelsnap.domain.usecase.CalcularRumboUseCase
 import com.upchiapas.travelsnap.domain.usecase.CalificarLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.CambiarFavoritoUseCase
 import com.upchiapas.travelsnap.domain.usecase.EliminarLugarUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObservarLugaresUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObservarRumboUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObservarSesionUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObservarUsuarioIdUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObtenerCalificacionUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObtenerComentariosUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObtenerFavoritosUseCase
+import com.upchiapas.travelsnap.domain.usecase.ObtenerFotosLugarUseCase
 import com.upchiapas.travelsnap.domain.usecase.ObtenerPromediosUseCase
 import com.upchiapas.travelsnap.domain.usecase.PublicarComentarioUseCase
-import com.upchiapas.travelsnap.domain.usecase.ObservarLugaresUseCase
-import com.upchiapas.travelsnap.domain.usecase.ObservarSesionUseCase
-import com.upchiapas.travelsnap.domain.usecase.ObservarUsuarioIdUseCase
 import com.upchiapas.travelsnap.presentation.UbicacionHelper
+import com.upchiapas.travelsnap.ui.components.FotoMemoriaCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,9 +43,7 @@ import kotlin.math.roundToInt
 
 enum class FiltroExploracion {
     SUGERENCIA,
-    CERCA_DE_TI,
-    MIS_PUBLICACIONES,
-    FAVORITOS
+    CERCA_DE_TI
 }
 
 data class ComentarioLugar(
@@ -53,14 +58,16 @@ data class LugarExploracionUi(
     val distanciaTexto: String?,
     val esFavorito: Boolean,
     val esDueno: Boolean,
-    val calificacion: Int
+    val calificacion: Int,
+    val portadaFotoId: Int?
 )
 
 data class RutaActivaUi(
     val destino: Lugar,
     val puntos: List<GeoPoint>,
     val distanciaTexto: String,
-    val duracionTexto: String?
+    val duracionTexto: String?,
+    val esLineaDirecta: Boolean = false
 )
 
 data class ListaLugaresUiState(
@@ -70,11 +77,14 @@ data class ListaLugaresUiState(
     val buscadorAbierto: Boolean = false,
     val ubicacionActual: Pair<Double, Double>? = null,
     val centrarEnUsuarioTick: Int = 0,
+    val centrarEnPunto: Pair<Double, Double>? = null,
+    val centrarEnPuntoTick: Int = 0,
+    val fotosMapaTick: Int = 0,
     val lugarSeleccionado: LugarExploracionUi? = null,
     val comentariosSeleccionado: List<ComentarioLugar> = emptyList(),
+    val fotosSeleccionado: List<Foto> = emptyList(),
     val rutaActiva: RutaActivaUi? = null,
-    val totalPublicacionesUsuario: Int = 0,
-    val totalFavoritos: Int = 0,
+    val giroBrujulaRuta: Float? = null,
     val cargando: Boolean = true,
     val error: String? = null
 )
@@ -85,11 +95,17 @@ private data class EstadoInternoMapa(
     val buscadorAbierto: Boolean = false,
     val ubicacionActual: Pair<Double, Double>? = null,
     val centrarEnUsuarioTick: Int = 0,
+    val centrarEnPunto: Pair<Double, Double>? = null,
+    val centrarEnPuntoTick: Int = 0,
+    val fotosMapaTick: Int = 0,
     val lugarSeleccionadoId: Int? = null,
     val favoritosIds: Set<Int> = emptySet(),
     val calificaciones: Map<Int, Int> = emptyMap(),
+    val portadasExtra: Map<Int, Int> = emptyMap(),
     val comentariosPorLugar: Map<Int, List<ComentarioLugar>> = emptyMap(),
+    val fotosPorLugar: Map<Int, List<Foto>> = emptyMap(),
     val rutaActiva: RutaActivaUi? = null,
+    val rumboDispositivo: Float? = null,
     val cargando: Boolean = true,
     val error: String? = null
 )
@@ -108,10 +124,14 @@ class ListaLugaresViewModel @Inject constructor(
     private val calificar: CalificarLugarUseCase,
     private val obtenerPromedios: ObtenerPromediosUseCase,
     private val obtenerFavoritos: ObtenerFavoritosUseCase,
-    private val cambiarFavorito: CambiarFavoritoUseCase
+    private val cambiarFavorito: CambiarFavoritoUseCase,
+    private val obtenerFotosLugar: ObtenerFotosLugarUseCase,
+    private val observarRumbo: ObservarRumboUseCase,
+    private val calcularRumbo: CalcularRumboUseCase
 ) : ViewModel() {
 
     private val estadoInterno = MutableStateFlow(EstadoInternoMapa())
+    private var brujulaJob: Job? = null
 
     val uiState: StateFlow<ListaLugaresUiState> = combine(
         observarLugares(),
@@ -125,13 +145,15 @@ class ListaLugaresViewModel @Inject constructor(
             val dist = miUbicacion?.let { (lat, lon) ->
                 ubicacionHelper.calcularDistanciaMetros(lat, lon, lugar.latitud, lugar.longitud)
             }
+            val portada = interno.portadasExtra[lugar.id] ?: lugar.portadaFotoId
             LugarExploracionUi(
                 lugar = lugar,
                 distanciaMetros = dist,
                 distanciaTexto = dist?.let { ubicacionHelper.formatearDistancia(it) },
                 esFavorito = lugar.id in interno.favoritosIds,
                 esDueno = miId != null && lugar.guiaId == miId,
-                calificacion = interno.calificaciones[lugar.id] ?: 0
+                calificacion = interno.calificaciones[lugar.id] ?: 0,
+                portadaFotoId = portada
             )
         }
 
@@ -143,8 +165,6 @@ class ListaLugaresViewModel @Inject constructor(
                 }
                 cercanos.ifEmpty { enriquecidos }.sortedBy { it.distanciaMetros ?: Float.MAX_VALUE }
             }
-            FiltroExploracion.MIS_PUBLICACIONES -> enriquecidos.filter { it.esDueno }
-            FiltroExploracion.FAVORITOS -> enriquecidos.filter { it.esFavorito }
         }
 
         val visibles = if (interno.busqueda.isBlank()) {
@@ -164,6 +184,19 @@ class ListaLugaresViewModel @Inject constructor(
             interno.comentariosPorLugar[idSel].orEmpty()
         }.orEmpty()
 
+        val fotosSel = interno.lugarSeleccionadoId?.let { idSel ->
+            interno.fotosPorLugar[idSel].orEmpty()
+        }.orEmpty()
+
+        // Giro de la flecha de brújula cuando hay una ruta activa y ubicación
+        val giroBrujula = if (interno.rutaActiva != null && miUbicacion != null && interno.rumboDispositivo != null) {
+            val origen = Coordenada(miUbicacion.first, miUbicacion.second)
+            val dest = Coordenada(interno.rutaActiva.destino.latitud, interno.rutaActiva.destino.longitud)
+            calcularRumbo(origen, dest) - interno.rumboDispositivo
+        } else {
+            null
+        }
+
         ListaLugaresUiState(
             lugares = visibles,
             filtro = interno.filtro,
@@ -171,11 +204,14 @@ class ListaLugaresViewModel @Inject constructor(
             buscadorAbierto = interno.buscadorAbierto,
             ubicacionActual = miUbicacion,
             centrarEnUsuarioTick = interno.centrarEnUsuarioTick,
+            centrarEnPunto = interno.centrarEnPunto,
+            centrarEnPuntoTick = interno.centrarEnPuntoTick,
+            fotosMapaTick = interno.fotosMapaTick,
             lugarSeleccionado = seleccionado,
             comentariosSeleccionado = comentariosSel,
+            fotosSeleccionado = fotosSel,
             rutaActiva = interno.rutaActiva,
-            totalPublicacionesUsuario = enriquecidos.count { it.esDueno },
-            totalFavoritos = interno.favoritosIds.size,
+            giroBrujulaRuta = giroBrujula,
             cargando = interno.cargando,
             error = interno.error
         )
@@ -187,9 +223,26 @@ class ListaLugaresViewModel @Inject constructor(
 
     init {
         refrescar()
-        actualizarUbicacion(centrar = true)
+        actualizarUbicacion(centrar = false)
         cargarPromedios()
-        // los favoritos son de cada usuario: se cargan al iniciar sesion y se limpian al salir
+
+        // Precargar miniaturas de portada para que los pines del mapa muestren la foto real del sitio
+        viewModelScope.launch {
+            observarLugares().collect { lista ->
+                lista.forEach { lugar ->
+                    val fotoId = lugar.portadaFotoId ?: return@forEach
+                    if (FotoMemoriaCache.obtener(fotoId) == null) {
+                        launch {
+                            val bmp = FotoMemoriaCache.cargar(fotoId)
+                            if (bmp != null) {
+                                estadoInterno.update { it.copy(fotosMapaTick = it.fotosMapaTick + 1) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         viewModelScope.launch {
             observarSesion().distinctUntilChanged().collect { rol ->
                 if (rol == null) {
@@ -234,12 +287,24 @@ class ListaLugaresViewModel @Inject constructor(
         estadoInterno.update { it.copy(busqueda = texto) }
     }
 
-    fun seleccionarLugar(lugarId: Int?) {
+    fun seleccionarLugar(lugarId: Int?, centrarMapa: Boolean = false) {
         estadoInterno.update { it.copy(lugarSeleccionadoId = lugarId, buscadorAbierto = false) }
-        if (lugarId != null) cargarDetalle(lugarId)
+        if (lugarId != null) {
+            cargarDetalle(lugarId)
+            if (centrarMapa) {
+                val encontrado = uiState.value.lugares.firstOrNull { it.lugar.id == lugarId }?.lugar
+                if (encontrado != null) {
+                    estadoInterno.update {
+                        it.copy(
+                            centrarEnPunto = Pair(encontrado.latitud, encontrado.longitud),
+                            centrarEnPuntoTick = it.centrarEnPuntoTick + 1
+                        )
+                    }
+                }
+            }
+        }
     }
 
-    // comentarios y promedio del lugar que se abrio
     private fun cargarDetalle(lugarId: Int) {
         viewModelScope.launch {
             val comentarios = obtenerComentarios(lugarId)
@@ -250,11 +315,35 @@ class ListaLugaresViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            val fotos = obtenerFotosLugar(lugarId)
+            if (fotos is Resultado.Exito) {
+                val primera = fotos.dato.firstOrNull()?.id
+                estadoInterno.update { actual ->
+                    actual.copy(
+                        fotosPorLugar = actual.fotosPorLugar + (lugarId to fotos.dato),
+                        portadasExtra = if (primera != null) actual.portadasExtra + (lugarId to primera) else actual.portadasExtra
+                    )
+                }
+                if (primera != null && FotoMemoriaCache.obtener(primera) == null) {
+                    if (FotoMemoriaCache.cargar(primera) != null) {
+                        estadoInterno.update { it.copy(fotosMapaTick = it.fotosMapaTick + 1) }
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            val cal = obtenerCalificacion(lugarId)
+            if (cal is Resultado.Exito) {
+                estadoInterno.update { actual ->
+                    actual.copy(calificaciones = actual.calificaciones + (lugarId to cal.dato.promedio.roundToInt()))
+                }
+            }
+        }
     }
 
     fun alternarFavorito(lugarId: Int) {
         val eraFavorito = lugarId in estadoInterno.value.favoritosIds
-        // se actualiza al momento y si la API falla se regresa como estaba
         estadoInterno.update { actual ->
             actual.copy(
                 favoritosIds = if (eraFavorito) actual.favoritosIds - lugarId else actual.favoritosIds + lugarId
@@ -309,7 +398,7 @@ class ListaLugaresViewModel @Inject constructor(
         viewModelScope.launch {
             val origen = estadoInterno.value.ubicacionActual
                 ?: ubicacionHelper.obtenerUbicacionActual()
-                ?: Pair(16.7528, -93.1156) // Respaldo centro Tuxtla si el emulador no tiene GPS
+                ?: Pair(16.7528, -93.1156)
 
             estadoInterno.update { it.copy(ubicacionActual = origen, lugarSeleccionadoId = null) }
 
@@ -324,15 +413,33 @@ class ListaLugaresViewModel @Inject constructor(
                         destino = destino,
                         puntos = puntos,
                         distanciaTexto = distTexto,
-                        duracionTexto = duracionTexto
+                        duracionTexto = duracionTexto,
+                        esLineaDirecta = duracionTexto == null
                     )
                 )
+            }
+            iniciarSensorBrujula()
+        }
+    }
+
+    private fun iniciarSensorBrujula() {
+        if (brujulaJob?.isActive == true) return
+        brujulaJob = viewModelScope.launch {
+            observarRumbo().collect { grados ->
+                estadoInterno.update { it.copy(rumboDispositivo = grados) }
             }
         }
     }
 
     fun limpiarRuta() {
-        estadoInterno.update { it.copy(rutaActiva = null) }
+        brujulaJob?.cancel()
+        brujulaJob = null
+        estadoInterno.update { it.copy(rutaActiva = null, rumboDispositivo = null) }
+    }
+
+    override fun onCleared() {
+        brujulaJob?.cancel()
+        super.onCleared()
     }
 
     fun eliminarLugarSeleccionado(lugarId: Int) {
@@ -353,7 +460,7 @@ class ListaLugaresViewModel @Inject constructor(
             estadoInterno.update {
                 it.copy(
                     ubicacionActual = coords ?: it.ubicacionActual,
-                    centrarEnUsuarioTick = if (centrar && it.ubicacionActual == null && coords != null) {
+                    centrarEnUsuarioTick = if (centrar && coords != null) {
                         it.centrarEnUsuarioTick + 1
                     } else {
                         it.centrarEnUsuarioTick
@@ -367,6 +474,11 @@ class ListaLugaresViewModel @Inject constructor(
         viewModelScope.launch {
             estadoInterno.update { it.copy(cargando = true, error = null) }
             val resultado = actualizarLugares()
+            cargarPromedios()
+            val fav = obtenerFavoritos()
+            if (fav is Resultado.Exito) {
+                estadoInterno.update { it.copy(favoritosIds = fav.dato) }
+            }
             estadoInterno.update {
                 it.copy(cargando = false, error = (resultado as? Resultado.Error)?.mensaje)
             }

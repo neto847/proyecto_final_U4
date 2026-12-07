@@ -6,6 +6,7 @@ import com.upchiapas.travelsnap.data.remote.dto.ComentarioRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.toDomain
 import com.upchiapas.travelsnap.data.remote.llamarApi
 import com.upchiapas.travelsnap.domain.model.Comentario
+import com.upchiapas.travelsnap.domain.model.Lugar
 import com.upchiapas.travelsnap.domain.model.Resultado
 import com.upchiapas.travelsnap.domain.model.ResumenCalificacion
 import com.upchiapas.travelsnap.domain.repository.InteraccionRepository
@@ -59,6 +60,14 @@ class InteraccionRepositoryImpl @Inject constructor(
         val r = llamarApi { api.misFavoritos() }
         return when (r) {
             is Resultado.Exito -> Resultado.Exito(r.dato.map { it.id }.toSet())
+            is Resultado.Error -> r
+        }
+    }
+
+    override suspend fun lugaresFavoritos(): Resultado<List<Lugar>> {
+        val r = llamarApi { api.misFavoritos() }
+        return when (r) {
+            is Resultado.Exito -> Resultado.Exito(r.dato.map { it.toDomain() })
             is Resultado.Error -> r
         }
     }

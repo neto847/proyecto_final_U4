@@ -42,6 +42,10 @@
           },
           "guia_id": {
             "type": "integer"
+          },
+          "portada_foto_id": {
+            "type": "integer",
+            "nullable": true
           }
         }
       },
@@ -196,6 +200,86 @@
             "description": "Sin token o vencido"
           }
         }
+      },
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Actualizar nombre del usuario",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nombre"
+                ],
+                "properties": {
+                  "nombre": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil actualizado"
+          },
+          "400": {
+            "description": "Nombre invalido"
+          },
+          "401": {
+            "description": "Sin token"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Eliminar mi cuenta y datos asociados",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cuenta eliminada"
+          },
+          "401": {
+            "description": "Sin token"
+          }
+        }
+      }
+    },
+    "/users/me/photos": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Todas mis fotos publicadas",
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de fotos del usuario"
+          },
+          "401": {
+            "description": "Sin token"
+          }
+        }
       }
     },
     "/contact": {
@@ -315,12 +399,7 @@
         "tags": [
           "Lugares"
         ],
-        "summary": "Lista de lugares (filtro opcional q)",
-        "security": [
-          {
-            "jwt": []
-          }
-        ],
+        "summary": "Lista de lugares (publico, filtro opcional q)",
         "parameters": [
           {
             "name": "q",
@@ -400,12 +479,7 @@
         "tags": [
           "Lugares"
         ],
-        "summary": "Detalle de un lugar",
-        "security": [
-          {
-            "jwt": []
-          }
-        ],
+        "summary": "Detalle de un lugar (publico)",
         "responses": {
           "200": {
             "description": "Lugar"
@@ -532,18 +606,10 @@
         "tags": [
           "Fotos"
         ],
-        "summary": "Mis fotos de un lugar (usuario)",
-        "security": [
-          {
-            "jwt": []
-          }
-        ],
+        "summary": "Fotos publicas de un lugar (o ?mias=1 con token)",
         "responses": {
           "200": {
-            "description": "Lista de fotos con url"
-          },
-          "403": {
-            "description": "Debes iniciar sesion"
+            "description": "Lista de fotos con url y autor"
           }
         }
       },

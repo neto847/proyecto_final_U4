@@ -15,10 +15,13 @@ data class FotoDto(
     val id: Int,
     @SerialName("lugar_id") val lugarId: Int,
     val latitud: Double? = null,
-    val longitud: Double? = null
+    val longitud: Double? = null,
+    @SerialName("usuario_id") val usuarioId: Int? = null,
+    val autor: String? = null,
+    @SerialName("lugar_nombre") val lugarNombre: String? = null
 )
 
 @Serializable
 data class DispositivoRequestDto(val token: String)
 
-fun FotoDto.toDomain() = Foto(id, lugarId, latitud, longitud)
+fun FotoDto.toDomain() = Foto(id, lugarId, latitud, longitud, usuarioId, autor, lugarNombre)

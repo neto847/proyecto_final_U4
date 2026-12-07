@@ -7,6 +7,7 @@ import com.upchiapas.travelsnap.domain.model.Coordenada
 import com.upchiapas.travelsnap.domain.model.Foto
 import com.upchiapas.travelsnap.domain.model.Lugar
 import com.upchiapas.travelsnap.domain.model.Resultado
+import com.upchiapas.travelsnap.domain.usecase.ActualizarLugaresUseCase
 import com.upchiapas.travelsnap.domain.usecase.BorrarFotoUseCase
 import com.upchiapas.travelsnap.domain.usecase.CalcularDistanciaUseCase
 import com.upchiapas.travelsnap.domain.usecase.CalcularRumboUseCase
@@ -66,7 +67,8 @@ class VisitaViewModel @Inject constructor(
     private val obtenerFotos: ObtenerMisFotosUseCase,
     private val subirFoto: SubirFotoUseCase,
     private val borrarFoto: BorrarFotoUseCase,
-    private val obtenerImagen: ObtenerImagenFotoUseCase
+    private val obtenerImagen: ObtenerImagenFotoUseCase,
+    private val actualizarLugares: ActualizarLugaresUseCase
 ) : ViewModel() {
 
     private val lugarId: Int = checkNotNull(savedStateHandle["id"])
@@ -145,10 +147,14 @@ class VisitaViewModel @Inject constructor(
         viewModelScope.launch {
             local.update { it.copy(trabajando = true, error = null, mensaje = null) }
             val r = subirFoto(lugarId, jpeg, local.value.ubicacion)
+            if (r is Resultado.Exito) {
+                com.upchiapas.travelsnap.ui.components.FotoMemoriaCache.guardarBytes(r.dato.id, jpeg)
+                actualizarLugares()
+            }
             local.update {
                 when (r) {
                     is Resultado.Exito -> it.copy(
-                        trabajando = false, mensaje = "Foto guardada",
+                        trabajando = false, mensaje = "Fotografía publicada en el lugar",
                         fotos = listOf(r.dato) + it.fotos
                     )
                     is Resultado.Error -> it.copy(trabajando = false, error = r.mensaje)
@@ -160,6 +166,9 @@ class VisitaViewModel @Inject constructor(
     fun eliminarFoto(id: Int) {
         viewModelScope.launch {
             val r = borrarFoto(id)
+            if (r is Resultado.Exito) {
+                actualizarLugares()
+            }
             local.update {
                 when (r) {
                     is Resultado.Exito -> it.copy(fotos = it.fotos.filter { f -> f.id != id })

@@ -12,7 +12,8 @@ data class LugarDto(
     val descripcion: String,
     val latitud: Double,
     val longitud: Double,
-    @SerialName("guia_id") val guiaId: Int
+    @SerialName("guia_id") val guiaId: Int,
+    @SerialName("portada_foto_id") val portadaFotoId: Int? = null
 )
 
 @Serializable
@@ -24,8 +25,8 @@ data class LugarRequestDto(
 )
 
 // DTO -> Entity (para guardar en Room) y Entity -> dominio (para la UI)
-fun LugarDto.toEntity() = LugarEntity(id, nombre, descripcion, latitud, longitud, guiaId)
+fun LugarDto.toEntity() = LugarEntity(id, nombre, descripcion, latitud, longitud, guiaId, portadaFotoId)
 
-fun LugarEntity.toDomain() = Lugar(id, nombre, descripcion, latitud, longitud, guiaId)
+fun LugarEntity.toDomain() = Lugar(id, nombre, descripcion, latitud, longitud, guiaId, portadaFotoId)
 
-fun LugarDto.toDomain() = Lugar(id, nombre, descripcion, latitud, longitud, guiaId)
+fun LugarDto.toDomain() = Lugar(id, nombre, descripcion, latitud, longitud, guiaId, portadaFotoId)

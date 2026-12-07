@@ -32,6 +32,22 @@ class VisitaRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun fotosDelLugar(lugarId: Int): Resultado<List<Foto>> {
+        val r = llamarApi { api.fotosDelLugar(lugarId) }
+        return when (r) {
+            is Resultado.Exito -> Resultado.Exito(r.dato.map { it.toDomain() })
+            is Resultado.Error -> r
+        }
+    }
+
+    override suspend fun todasMisFotos(): Resultado<List<Foto>> {
+        val r = llamarApi { api.todasMisFotos() }
+        return when (r) {
+            is Resultado.Exito -> Resultado.Exito(r.dato.map { it.toDomain() })
+            is Resultado.Error -> r
+        }
+    }
+
     override suspend fun subirFoto(
         lugarId: Int, imagen: ByteArray, latitud: Double?, longitud: Double?
     ): Resultado<Foto> {

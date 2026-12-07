@@ -14,6 +14,14 @@ class ObtenerMisFotosUseCase @Inject constructor(private val repo: VisitaReposit
     suspend operator fun invoke(lugarId: Int) = repo.misFotos(lugarId)
 }
 
+class ObtenerFotosLugarUseCase @Inject constructor(private val repo: VisitaRepository) {
+    suspend operator fun invoke(lugarId: Int) = repo.fotosDelLugar(lugarId)
+}
+
+class ObtenerTodasMisFotosUseCase @Inject constructor(private val repo: VisitaRepository) {
+    suspend operator fun invoke() = repo.todasMisFotos()
+}
+
 class SubirFotoUseCase @Inject constructor(private val repo: VisitaRepository) {
     suspend operator fun invoke(lugarId: Int, imagen: ByteArray, ubicacion: Coordenada?) =
         repo.subirFoto(lugarId, imagen, ubicacion?.latitud, ubicacion?.longitud)

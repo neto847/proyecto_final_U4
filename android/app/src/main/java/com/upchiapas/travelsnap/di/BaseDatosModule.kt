@@ -18,7 +18,9 @@ object BaseDatosModule {
     @Provides
     @Singleton
     fun provideBaseDatos(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "travelsnap.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "travelsnap.db")
+            .fallbackToDestructiveMigration(true)
+            .build()
 
     @Provides
     fun provideLugarDao(db: AppDatabase): LugarDao = db.lugarDao()

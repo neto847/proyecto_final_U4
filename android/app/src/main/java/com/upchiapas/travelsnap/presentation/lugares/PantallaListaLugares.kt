@@ -1,21 +1,21 @@
 package com.upchiapas.travelsnap.presentation.lugares
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,44 +40,31 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AddAPhoto
+import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,19 +74,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.upchiapas.travelsnap.domain.model.Foto
+import com.upchiapas.travelsnap.domain.model.Lugar
 import com.upchiapas.travelsnap.domain.model.Rol
+import com.upchiapas.travelsnap.presentation.permisos.rememberPedirPermiso
+import com.upchiapas.travelsnap.ui.components.FotoMemoriaCache
+import com.upchiapas.travelsnap.ui.components.MapCameraButton
+import com.upchiapas.travelsnap.ui.components.MapLocationButton
+import com.upchiapas.travelsnap.ui.components.MapOverlayTabText
+import com.upchiapas.travelsnap.ui.components.MapSearchButton
+import com.upchiapas.travelsnap.ui.components.TravelSnapAvatarIcon
+import com.upchiapas.travelsnap.ui.components.TravelSnapPhotoThumb
+import com.upchiapas.travelsnap.ui.components.TravelSnapPrimaryButton
+import com.upchiapas.travelsnap.ui.components.TravelSnapSecondaryButton
+import com.upchiapas.travelsnap.ui.components.TravelSnapTextField
+import com.upchiapas.travelsnap.ui.theme.TravelSnapAccent
+import com.upchiapas.travelsnap.ui.theme.TravelSnapBackground
+import com.upchiapas.travelsnap.ui.theme.TravelSnapCardBorder
+import com.upchiapas.travelsnap.ui.theme.TravelSnapError
+import com.upchiapas.travelsnap.ui.theme.TravelSnapMarker
+import com.upchiapas.travelsnap.ui.theme.TravelSnapPrimary
+import com.upchiapas.travelsnap.ui.theme.TravelSnapText
+import com.upchiapas.travelsnap.ui.theme.TravelSnapTextMuted
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
@@ -107,11 +115,6 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import android.graphics.Color as AndroidColor
-
-private val AzulPrincipal = Color(0xFF2196F3)
-private val AzulAcento = Color(0xFF1A73E8)
-private val TextoOscuro = Color(0xFF37474F)
-private val BordeSutil = Color(0x18000000)
 
 private val ESTILO_MAPA_LIMPIO = XYTileSource(
     "OSMFranceClean",
@@ -130,58 +133,80 @@ private val ESTILO_MAPA_LIMPIO = XYTileSource(
 @Composable
 fun PantallaListaLugares(
     rol: Rol?,
-    onDetalle: (Int) -> Unit,
-    onNuevo: () -> Unit,
+    lugarInicialId: Int? = null,
+    onLugarInicialAtendido: () -> Unit = {},
+    onVisita: (Int) -> Unit,
+    onNuevoLugar: () -> Unit,
+    onEditarLugar: (Int) -> Unit,
+    onIrAPerfil: () -> Unit,
     onIrALogin: () -> Unit,
-    onContacto: () -> Unit,
-    onCerrarSesion: () -> Unit,
     viewModel: ListaLugaresViewModel = hiltViewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val view = LocalView.current
-    var mostrarPerfilSheet by remember { mutableStateOf(false) }
 
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
-        }
+    var mostrarSelectorCamara by remember { mutableStateOf(false) }
+    var rutaPendiente by remember { mutableStateOf<Lugar?>(null) }
+    var confirmarEliminarLugar by remember { mutableStateOf<Lugar?>(null) }
+
+    // Permiso de ubicación de 5 pasos para centrar en mi posición
+    val pedirUbicacionCentrar = rememberPedirPermiso(
+        permiso = Manifest.permission.ACCESS_FINE_LOCATION,
+        motivo = "Usamos tu ubicación para mostrar tu posición en el mapa y encontrar lugares cerca de ti."
+    ) { concedido ->
+        if (concedido) viewModel.actualizarUbicacion(centrar = true)
     }
 
-    val permisoLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        viewModel.actualizarUbicacion(centrar = true)
+    // Permiso de ubicación de 5 pasos al trazar una ruta ("Cómo llegar")
+    val pedirUbicacionRuta = rememberPedirPermiso(
+        permiso = Manifest.permission.ACCESS_FINE_LOCATION,
+        motivo = "Necesitamos tu ubicación para trazar la ruta desde donde estás hasta el lugar elegido."
+    ) { concedido ->
+        val destino = rutaPendiente
+        rutaPendiente = null
+        if (concedido && destino != null) {
+            viewModel.trazarRutaHacia(destino)
+        }
     }
 
     LaunchedEffect(Unit) {
         Configuration.getInstance().userAgentValue = context.packageName
-        permisoLauncher.launch(
-            arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            )
-        )
+        viewModel.refrescar()
+        val yaTienePermiso = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (yaTienePermiso) {
+            viewModel.actualizarUbicacion(centrar = true)
+        }
+    }
+
+    LaunchedEffect(lugarInicialId, estado.lugares.size) {
+        if (lugarInicialId != null && estado.lugares.any { it.lugar.id == lugarInicialId }) {
+            viewModel.seleccionarLugar(lugarInicialId, centrarMapa = true)
+            onLugarInicialAtendido()
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1. Mapa principal
+        // 1. Mapa principal a pantalla completa
         MapaPrincipalFullScreen(
             lugares = estado.lugares,
             ubicacionActual = estado.ubicacionActual,
             centrarTick = estado.centrarEnUsuarioTick,
+            centrarEnPunto = estado.centrarEnPunto,
+            centrarEnPuntoTick = estado.centrarEnPuntoTick,
+            fotosMapaTick = estado.fotosMapaTick,
             lugarSeleccionadoId = estado.lugarSeleccionado?.lugar?.id,
             rutaActiva = estado.rutaActiva,
-            onPinClick = viewModel::seleccionarLugar
+            onPinClick = { id -> viewModel.seleccionarLugar(id) }
         )
 
-        // 2. HUD superior flotante
+        // 2. Barra superior flotante estilo Figma ("Sugerencia | Cerca de ti" + Avatar #556080)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -191,108 +216,161 @@ fun PantallaListaLugares(
             ) {
                 Spacer(modifier = Modifier.width(40.dp))
 
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, BordeSutil),
-                    shadowElevation = 4.dp
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        PillTab(
-                            texto = "Sugerencia",
-                            seleccionado = estado.filtro == FiltroExploracion.SUGERENCIA,
-                            onClick = { viewModel.cambiarFiltro(FiltroExploracion.SUGERENCIA) }
-                        )
-                        PillTab(
-                            texto = "Cerca de ti",
-                            seleccionado = estado.filtro == FiltroExploracion.CERCA_DE_TI,
-                            onClick = { viewModel.cambiarFiltro(FiltroExploracion.CERCA_DE_TI) }
-                        )
-                    }
+                    MapOverlayTabText(
+                        texto = "Sugerencia",
+                        seleccionado = estado.filtro == FiltroExploracion.SUGERENCIA,
+                        onClick = { viewModel.cambiarFiltro(FiltroExploracion.SUGERENCIA) }
+                    )
+                    MapOverlayTabText(
+                        texto = "Cerca de ti",
+                        seleccionado = estado.filtro == FiltroExploracion.CERCA_DE_TI,
+                        onClick = {
+                            val tienePermiso = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!tienePermiso) pedirUbicacionCentrar()
+                            viewModel.cambiarFiltro(FiltroExploracion.CERCA_DE_TI)
+                        }
+                    )
                 }
 
+                TravelSnapAvatarIcon(
+                    size = 40.dp,
+                    onClick = { if (rol != null) onIrAPerfil() else onIrALogin() }
+                )
+            }
+
+            // Aviso de carga o modo sin conexión (HU-08 / HU-13)
+            if (estado.cargando && estado.lugares.isEmpty()) {
                 Surface(
-                    onClick = { if (rol != null) mostrarPerfilSheet = true else onIrALogin() },
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, BordeSutil),
+                    shape = RoundedCornerShape(12.dp),
+                    color = TravelSnapBackground.copy(alpha = 0.95f),
+                    border = BorderStroke(1.dp, TravelSnapCardBorder),
                     shadowElevation = 4.dp,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = "Perfil",
-                            tint = if (rol != null) AzulAcento else TextoOscuro,
-                            modifier = Modifier.size(22.dp)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("Cargando lugares...", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            } else if (estado.error != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = TravelSnapBackground.copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, TravelSnapCardBorder),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (estado.lugares.isNotEmpty()) {
+                                "Modo sin conexión: mostrando lugares guardados"
+                            } else {
+                                "No se pudieron cargar los lugares"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TravelSnapText,
+                            modifier = Modifier.weight(1f)
                         )
+                        IconButton(
+                            onClick = viewModel::refrescar,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Reintentar",
+                                tint = TravelSnapPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Buscador desplegable
+            // Buscador desplegable en el mapa (HU-12)
             AnimatedVisibility(visible = estado.buscadorAbierto) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.97f),
+                    shape = RoundedCornerShape(10.dp),
+                    color = TravelSnapBackground.copy(alpha = 0.98f),
+                    border = BorderStroke(1.dp, TravelSnapCardBorder),
                     shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        OutlinedTextField(
-                            value = estado.busqueda,
-                            onValueChange = viewModel::cambiarBusqueda,
-                            placeholder = { Text("Buscar punto de interés...") },
-                            singleLine = true,
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                            trailingIcon = {
-                                IconButton(onClick = { viewModel.alternarBuscador(false) }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar buscador")
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TravelSnapTextField(
+                                value = estado.busqueda,
+                                onValueChange = viewModel::cambiarBusqueda,
+                                placeholder = "Buscar lugar en el mapa...",
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { viewModel.alternarBuscador(false) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Cerrar búsqueda")
+                            }
+                        }
 
-                        if (estado.lugares.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (estado.lugares.isEmpty()) {
+                            Text(
+                                text = "Sin resultados para tu búsqueda.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TravelSnapTextMuted,
+                                modifier = Modifier.padding(4.dp)
+                            )
+                        } else {
                             LazyColumn(
-                                modifier = Modifier.height(170.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.heightIn(max = 180.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 items(estado.lugares, key = { it.lugar.id }) { item ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { viewModel.seleccionarLugar(item.lugar.id) }
-                                            .padding(8.dp),
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { viewModel.seleccionarLugar(item.lugar.id, centrarMapa = true) }
+                                            .padding(horizontal = 8.dp, vertical = 7.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(Modifier.weight(1f)) {
                                             Text(
-                                                item.lugar.nombre,
+                                                text = item.lugar.nombre,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                item.lugar.descripcion,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                text = item.lugar.descripcion,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TravelSnapTextMuted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                         item.distanciaTexto?.let { dist ->
                                             Text(
-                                                dist,
+                                                text = dist,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = AzulAcento,
+                                                color = TravelSnapPrimary,
                                                 modifier = Modifier.padding(start = 8.dp)
                                             )
                                         }
@@ -304,163 +382,299 @@ fun PantallaListaLugares(
                 }
             }
 
-            // Banner de ruta activa
+            // Tarjeta de Ruta activa + Brújula en tiempo real (Sección 4.1.4 + HU-10 + HU-11)
             estado.rutaActiva?.let { ruta ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    color = TravelSnapBackground.copy(alpha = 0.97f),
+                    border = BorderStroke(1.dp, TravelSnapCardBorder),
                     shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        // Brújula viva apuntando hacia el lugar
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFE3F2FD),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Navigation,
+                                    contentDescription = "Brújula hacia el destino",
+                                    tint = TravelSnapAccent,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .rotate(estado.giroBrujulaRuta ?: 0f)
+                                )
+                            }
+                        }
+
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Ruta hacia ${ruta.destino.nombre}",
+                                text = ruta.destino.nombre,
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val tiempo = ruta.duracionTexto?.let { " • ~$it" } ?: ""
-                            Text("Distancia: ${ruta.distanciaTexto}$tiempo", style = MaterialTheme.typography.bodySmall)
+                            val detalleRuta = if (ruta.esLineaDirecta) {
+                                "${ruta.distanciaTexto} · línea recta (sin red)"
+                            } else {
+                                "${ruta.distanciaTexto}${ruta.duracionTexto?.let { " · ~$it" } ?: ""}"
+                            }
+                            Text(
+                                text = detalleRuta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TravelSnapPrimary
+                            )
                         }
-                        FilledTonalButton(
+
+                        TravelSnapSecondaryButton(
+                            text = "Visitar",
+                            onClick = {
+                                if (rol != null) onVisita(ruta.destino.id) else onIrALogin()
+                            },
+                            height = 30.dp
+                        )
+
+                        TravelSnapSecondaryButton(
+                            text = "GPS",
                             onClick = { abrirNavegacionExterna(context, ruta.destino.latitud, ruta.destino.longitud) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            height = 30.dp
+                        )
+
+                        IconButton(
+                            onClick = viewModel::limpiarRuta,
+                            modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.Rounded.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("GPS")
-                        }
-                        IconButton(onClick = viewModel::limpiarRuta) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Quitar ruta")
+                            Icon(Icons.Rounded.Close, contentDescription = "Cerrar ruta", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
         }
 
-        // 3. Botones laterales derechos
+        // 3. Los 3 botones laterales derechos de la Guía de Estilo 4.2.3 (Cámara, Mi ubicación, Buscar)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = 28.dp),
+                .padding(end = 14.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // solo el guía publica lugares
-            if (rol == Rol.GUIA) {
-                FloatingActionButton(
-                    onClick = onNuevo,
-                    shape = CircleShape,
-                    containerColor = AzulPrincipal,
-                    contentColor = Color.White
-                ) {
-                    Icon(Icons.Rounded.PhotoCamera, contentDescription = "Publicar punto")
+            MapCameraButton(
+                onClick = {
+                    if (rol == null) {
+                        onIrALogin()
+                    } else {
+                        val destinoRuta = estado.rutaActiva?.destino
+                        if (destinoRuta != null && rol != Rol.GUIA) {
+                            onVisita(destinoRuta.id)
+                        } else {
+                            mostrarSelectorCamara = true
+                        }
+                    }
                 }
-            }
+            )
 
-            SmallFloatingActionButton(
-                onClick = { viewModel.actualizarUbicacion(centrar = true) },
-                shape = CircleShape,
-                containerColor = Color.White,
-                contentColor = AzulAcento
-            ) {
-                Icon(Icons.Rounded.MyLocation, contentDescription = "Mi ubicación")
-            }
+            MapLocationButton(
+                onClick = pedirUbicacionCentrar
+            )
 
-            SmallFloatingActionButton(
-                onClick = { viewModel.alternarBuscador() },
-                shape = CircleShape,
-                containerColor = Color.White,
-                contentColor = TextoOscuro
-            ) {
-                Icon(Icons.Rounded.Search, contentDescription = "Buscar")
-            }
+            MapSearchButton(
+                onClick = { viewModel.alternarBuscador() }
+            )
         }
 
-        // 4. Ficha inferior del lugar seleccionado
+        // 4. Ficha inferior del lugar seleccionado (Sección 4.1.3 y Guía 4.2.4)
         estado.lugarSeleccionado?.let { seleccionado ->
             ModalBottomSheet(
                 onDismissRequest = { viewModel.seleccionarLugar(null) },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                containerColor = TravelSnapBackground,
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
             ) {
                 DetalleLugarBottomSheetContent(
                     item = seleccionado,
+                    fotos = estado.fotosSeleccionado,
                     comentarios = estado.comentariosSeleccionado,
                     sesionIniciada = rol != null,
-                    onToggleFavorito = { viewModel.alternarFavorito(seleccionado.lugar.id) },
-                    onCalificar = { estrellas -> viewModel.calificarLugar(seleccionado.lugar.id, estrellas) },
-                    onAgregarComentario = { texto -> viewModel.agregarComentario(seleccionado.lugar.id, texto) },
+                    onToggleFavorito = {
+                        if (rol != null) viewModel.alternarFavorito(seleccionado.lugar.id) else onIrALogin()
+                    },
+                    onCalificar = { estrellas ->
+                        if (rol != null) viewModel.calificarLugar(seleccionado.lugar.id, estrellas) else onIrALogin()
+                    },
+                    onAgregarComentario = { texto ->
+                        viewModel.agregarComentario(seleccionado.lugar.id, texto)
+                    },
                     onAnadirFoto = {
                         if (rol != null) {
+                            val id = seleccionado.lugar.id
                             viewModel.seleccionarLugar(null)
-                            onDetalle(seleccionado.lugar.id)
+                            onVisita(id)
                         } else {
                             onIrALogin()
                         }
                     },
-                    onComoLlegar = { viewModel.trazarRutaHacia(seleccionado.lugar) },
+                    onComoLlegar = {
+                        if (rol == null) {
+                            onIrALogin()
+                        } else {
+                            rutaPendiente = seleccionado.lugar
+                            pedirUbicacionRuta()
+                        }
+                    },
                     onIrALogin = onIrALogin,
-                    onEliminar = { viewModel.eliminarLugarSeleccionado(seleccionado.lugar.id) }
-                )
-            }
-        }
-
-        // 5. Menú de perfil
-        if (mostrarPerfilSheet && rol != null) {
-            ModalBottomSheet(
-                onDismissRequest = { mostrarPerfilSheet = false },
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-            ) {
-                PerfilUsuarioSheetContent(
-                    rol = rol,
-                    publicaciones = estado.totalPublicacionesUsuario,
-                    favoritos = estado.totalFavoritos,
-                    onVerMisPublicaciones = {
-                        viewModel.cambiarFiltro(FiltroExploracion.MIS_PUBLICACIONES)
-                        mostrarPerfilSheet = false
+                    onEditar = {
+                        val id = seleccionado.lugar.id
+                        viewModel.seleccionarLugar(null)
+                        onEditarLugar(id)
                     },
-                    onVerFavoritos = {
-                        viewModel.cambiarFiltro(FiltroExploracion.FAVORITOS)
-                        mostrarPerfilSheet = false
-                    },
-                    onExplorarTodo = {
-                        viewModel.cambiarFiltro(FiltroExploracion.SUGERENCIA)
-                        mostrarPerfilSheet = false
-                    },
-                    onContacto = {
-                        mostrarPerfilSheet = false
-                        onContacto()
-                    },
-                    onCerrarSesion = {
-                        mostrarPerfilSheet = false
-                        onCerrarSesion()
+                    onEliminar = {
+                        confirmarEliminarLugar = seleccionado.lugar
                     }
                 )
             }
         }
     }
-}
 
-@Composable
-private fun PillTab(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (seleccionado) AzulPrincipal else Color.Transparent
-    ) {
-        Text(
-            text = texto,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (seleccionado) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (seleccionado) Color.White else TextoOscuro,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+    // Selector rápido al tocar el botón azul de Cámara en el mapa (Fig. 4: Cámara -> Tomar foto -> Publicar en un lugar)
+    if (mostrarSelectorCamara && rol != null) {
+        val ordenados = remember(estado.lugares) {
+            estado.lugares.sortedBy { it.distanciaMetros ?: Float.MAX_VALUE }
+        }
+        AlertDialog(
+            onDismissRequest = { mostrarSelectorCamara = false },
+            containerColor = TravelSnapBackground,
+            title = {
+                Text("Cámara de viaje", style = MaterialTheme.typography.titleMedium)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (rol == Rol.GUIA) {
+                        Surface(
+                            onClick = {
+                                mostrarSelectorCamara = false
+                                onNuevoLugar()
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFEAF2FF),
+                            border = BorderStroke(1.dp, TravelSnapPrimary)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Rounded.AddLocationAlt, contentDescription = null, tint = TravelSnapPrimary)
+                                Text(
+                                    text = "Publicar un nuevo lugar (Guía)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = TravelSnapPrimary
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Elige el lugar donde estás para hacer check-in y tomar tu foto:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TravelSnapTextMuted
+                    )
+
+                    if (ordenados.isEmpty()) {
+                        Text("Aún no hay lugares registrados en el mapa.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 220.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(ordenados, key = { it.lugar.id }) { item ->
+                                Surface(
+                                    onClick = {
+                                        mostrarSelectorCamara = false
+                                        onVisita(item.lugar.id)
+                                    },
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = TravelSnapBackground,
+                                    border = BorderStroke(1.dp, TravelSnapCardBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PhotoCamera,
+                                                contentDescription = null,
+                                                tint = TravelSnapAccent,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = item.lugar.nombre,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        item.distanciaTexto?.let { dist ->
+                                            Text(
+                                                text = dist,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TravelSnapPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarSelectorCamara = false }) {
+                    Text("Cancelar", color = TravelSnapTextMuted)
+                }
+            }
+        )
+    }
+
+    confirmarEliminarLugar?.let { lugar ->
+        AlertDialog(
+            onDismissRequest = { confirmarEliminarLugar = null },
+            containerColor = TravelSnapBackground,
+            title = { Text("Eliminar lugar") },
+            text = { Text("¿Seguro que deseas eliminar \"${lugar.nombre}\" y todas sus fotografías?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.eliminarLugarSeleccionado(lugar.id)
+                        confirmarEliminarLugar = null
+                    }
+                ) {
+                    Text("Eliminar", color = TravelSnapError)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarEliminarLugar = null }) {
+                    Text("Cancelar")
+                }
+            }
         )
     }
 }
@@ -468,6 +682,7 @@ private fun PillTab(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DetalleLugarBottomSheetContent(
     item: LugarExploracionUi,
+    fotos: List<Foto>,
     comentarios: List<ComentarioLugar>,
     sesionIniciada: Boolean,
     onToggleFavorito: () -> Unit,
@@ -476,6 +691,7 @@ private fun DetalleLugarBottomSheetContent(
     onAnadirFoto: () -> Unit,
     onComoLlegar: () -> Unit,
     onIrALogin: () -> Unit,
+    onEditar: () -> Unit,
     onEliminar: () -> Unit
 ) {
     var mostrarCajaComentario by remember { mutableStateOf(false) }
@@ -485,125 +701,140 @@ private fun DetalleLugarBottomSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Cabecera: Nombre del lugar (Inter Bold) + Favorito + Edición si es guía dueño
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(Modifier.weight(1f)) {
-                Text(item.lugar.nombre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    text = item.lugar.nombre,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = TravelSnapText
+                )
                 item.distanciaTexto?.let { dist ->
-                    Text("A $dist de tu ubicación", style = MaterialTheme.typography.labelMedium, color = AzulAcento)
+                    Text(
+                        text = "A $dist de tu ubicación",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TravelSnapPrimary
+                    )
                 }
             }
             IconButton(onClick = onToggleFavorito) {
                 Icon(
                     imageVector = if (item.esFavorito) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = "Favorito",
-                    tint = if (item.esFavorito) Color(0xFFE53935) else MaterialTheme.colorScheme.onSurfaceVariant
+                    contentDescription = "Guardar en favoritos",
+                    tint = if (item.esFavorito) TravelSnapMarker else TravelSnapTextMuted
                 )
             }
             if (item.esDueno) {
+                IconButton(onClick = onEditar) {
+                    Icon(Icons.Rounded.Edit, contentDescription = "Editar lugar", tint = TravelSnapPrimary)
+                }
                 IconButton(onClick = onEliminar) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Eliminar lugar", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Rounded.Delete, contentDescription = "Eliminar lugar", tint = TravelSnapError)
                 }
             }
         }
 
-        // Carrusel horizontal de vistas con calificación
+        // Galería horizontal de fotografías reales con calificación en estrellas debajo (Sección 4.1.3 y 4.2.4)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val gradientes = listOf(
-                listOf(Color(0xFF1E88E5), Color(0xFF64B5F6)),
-                listOf(Color(0xFF00897B), Color(0xFF4DB6AC)),
-                listOf(Color(0xFF3949AB), Color(0xFF7986CB))
-            )
-            items(gradientes.size) { index ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 135.dp, height = 95.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(gradientes[index])),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Rounded.Place, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-                            Text("Vista ${index + 1}", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
+            if (fotos.isNotEmpty()) {
+                items(fotos, key = { it.id }) { foto ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        TravelSnapPhotoThumb(
+                            fotoId = foto.id,
+                            etiquetaFallback = item.lugar.nombre,
+                            modifier = Modifier.size(width = 104.dp, height = 78.dp)
+                        )
+                        FilaEstrellasCalificacion(
+                            calificacion = item.calificacion,
+                            onCalificar = onCalificar
+                        )
                     }
-                    Row(modifier = Modifier.padding(top = 4.dp)) {
-                        for (estrella in 1..5) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = if (estrella <= item.calificacion) Color(0xFFFFB300) else Color.LightGray,
-                                modifier = Modifier
-                                    .size(15.dp)
-                                    .clickable { onCalificar(estrella) }
-                            )
-                        }
+                }
+            } else {
+                // Cuando el lugar aún no tiene fotos subidas, mostramos miniaturas de invitación
+                items(3) { idx ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        TravelSnapPhotoThumb(
+                            fotoId = null,
+                            etiquetaFallback = if (idx == 0) item.lugar.nombre else "Añade una foto",
+                            modifier = Modifier.size(width = 104.dp, height = 78.dp),
+                            onClick = onAnadirFoto
+                        )
+                        FilaEstrellasCalificacion(
+                            calificacion = item.calificacion,
+                            onCalificar = onCalificar
+                        )
                     }
                 }
             }
         }
 
+        // Descripción del sitio
         Text(
             text = item.lugar.descripcion,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall,
+            color = TravelSnapTextMuted
         )
 
-        // Acciones principales
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = { if (sesionIniciada) mostrarCajaComentario = !mostrarCajaComentario else onIrALogin() },
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier = Modifier.weight(1f)
+        // Lista de comentarios con el avatar circular #556080 tal como en el mockup de Figma
+        if (comentarios.isEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(vertical = 4.dp)
             ) {
-                Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Comentar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TravelSnapAvatarIcon(size = 34.dp)
+                Text(
+                    text = "Aún no hay comentarios. ¡Comparte tu experiencia!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TravelSnapTextMuted
+                )
             }
-
-            FilledTonalButton(
-                onClick = onAnadirFoto,
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Foto", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-
-            Button(
-                onClick = onComoLlegar,
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier = Modifier.weight(1.1f)
-            ) {
-                Icon(Icons.Rounded.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Cómo llegar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            comentarios.forEach { com ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TravelSnapAvatarIcon(size = 34.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = com.autor,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = TravelSnapText
+                        )
+                        Text(
+                            text = com.texto,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TravelSnapText
+                        )
+                    }
+                }
             }
         }
 
+        // Caja desplegable para escribir un comentario
         AnimatedVisibility(visible = mostrarCajaComentario && sesionIniciada) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                TravelSnapTextField(
                     value = textoComentario,
                     onValueChange = { textoComentario = it },
-                    placeholder = { Text("Comparte tu experiencia...") },
-                    singleLine = true,
+                    placeholder = "Escribe tu comentario...",
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(
@@ -614,154 +845,70 @@ private fun DetalleLugarBottomSheetContent(
                     },
                     enabled = textoComentario.isNotBlank()
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Enviar")
-                }
-            }
-        }
-
-        HorizontalDivider()
-        Text("Comentarios (${comentarios.size})", style = MaterialTheme.typography.titleSmall)
-
-        if (comentarios.isEmpty()) {
-            Text(
-                "Sé el primero en dejar una reseña sobre este punto.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            comentarios.forEach { com ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        Column {
-                            Text(com.autor, style = MaterialTheme.typography.labelLarge)
-                            Text(com.texto, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PerfilUsuarioSheetContent(
-    rol: Rol,
-    publicaciones: Int,
-    favoritos: Int,
-    onVerMisPublicaciones: () -> Unit,
-    onVerFavoritos: () -> Unit,
-    onExplorarTodo: () -> Unit,
-    onContacto: () -> Unit,
-    onCerrarSesion: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(56.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Rounded.Person,
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = "Publicar comentario",
+                        tint = if (textoComentario.isNotBlank()) TravelSnapPrimary else TravelSnapTextMuted
                     )
                 }
             }
-            Column {
-                Text("Mi Perfil", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    text = if (rol == Rol.GUIA) "Rol: Guía / Publicador" else "Rol: Explorador",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AzulAcento
-                )
-            }
         }
 
+        HorizontalDivider(color = TravelSnapCardBorder)
+
+        // Las 3 acciones exactas de la Ficha del Lugar en Figma (pág. 15 y 22):
+        // "Añadir comentario" | "Añadir foto" | "Cómo llegar"
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            ContadorPerfil("Publicaciones", publicaciones, onVerMisPublicaciones)
-            ContadorPerfil("Favoritos", favoritos, onVerFavoritos)
+            TravelSnapSecondaryButton(
+                text = "Añadir comentario",
+                onClick = {
+                    if (sesionIniciada) mostrarCajaComentario = !mostrarCajaComentario else onIrALogin()
+                },
+                fontSize = 11.sp,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            )
+
+            TravelSnapSecondaryButton(
+                text = "Añadir foto",
+                onClick = onAnadirFoto,
+                fontSize = 11.sp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            )
+
+            TravelSnapPrimaryButton(
+                text = "Cómo llegar",
+                onClick = onComoLlegar,
+                fontSize = 12.sp,
+                height = 32.dp,
+                modifier = Modifier.width(105.dp)
+            )
         }
-
-        HorizontalDivider()
-
-        OpcionPerfilItem(Icons.Rounded.Explore, "Explorar todos los lugares", onExplorarTodo)
-        OpcionPerfilItem(Icons.Rounded.Edit, "Mis publicaciones", onVerMisPublicaciones)
-        OpcionPerfilItem(Icons.Rounded.Favorite, "Mis favoritos", onVerFavoritos)
-        OpcionPerfilItem(Icons.AutoMirrored.Rounded.HelpOutline, "Ayuda y contacto", onContacto)
-        OpcionPerfilItem(
-            icono = Icons.AutoMirrored.Rounded.Logout,
-            texto = "Cerrar sesión",
-            colorTexto = MaterialTheme.colorScheme.error,
-            onClick = onCerrarSesion
-        )
     }
 }
 
 @Composable
-private fun ContadorPerfil(titulo: String, valor: Int, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick)
-    ) {
-        Text("$valor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(titulo, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable
-private fun OpcionPerfilItem(
-    icono: ImageVector,
-    texto: String,
-    onClick: () -> Unit,
-    colorTexto: Color = MaterialTheme.colorScheme.onSurface
+private fun FilaEstrellasCalificacion(
+    calificacion: Int,
+    onCalificar: (Int) -> Unit
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        Icon(icono, contentDescription = null, tint = colorTexto)
-        Text(texto, style = MaterialTheme.typography.bodyLarge, color = colorTexto)
+        for (estrella in 1..5) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = "Calificar $estrella estrellas",
+                tint = if (estrella <= calificacion) Color(0xFFFFB300) else Color(0xFFCFD8DC),
+                modifier = Modifier
+                    .size(14.dp)
+                    .clickable { onCalificar(estrella) }
+            )
+        }
     }
 }
 
@@ -770,16 +917,18 @@ private fun MapaPrincipalFullScreen(
     lugares: List<LugarExploracionUi>,
     ubicacionActual: Pair<Double, Double>?,
     centrarTick: Int,
+    centrarEnPunto: Pair<Double, Double>?,
+    centrarEnPuntoTick: Int,
+    fotosMapaTick: Int,
     lugarSeleccionadoId: Int?,
     rutaActiva: RutaActivaUi?,
     onPinClick: (Int) -> Unit
 ) {
     val context = LocalContext.current
     var ultimoTickCentrado by remember { mutableIntStateOf(0) }
+    var ultimoTickPunto by remember { mutableIntStateOf(0) }
 
     val iconoUsuario = remember { crearDrawablePuntoUsuario(context) }
-    val iconoPinNormal = remember { crearDrawablePinLugar(context, destacado = false) }
-    val iconoPinSeleccionado = remember { crearDrawablePinLugar(context, destacado = true) }
 
     AndroidView(
         modifier = Modifier
@@ -799,11 +948,15 @@ private fun MapaPrincipalFullScreen(
                 minZoomLevel = 3.0
                 maxZoomLevel = 19.5
                 zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-                controller.setZoom(16.0)
+                controller.setZoom(15.5)
                 controller.setCenter(GeoPoint(16.7528, -93.1156))
             }
         },
         update = { mapView ->
+            // leer fotosMapaTick garantiza recomposición cuando llegan las miniaturas de los pines
+            @Suppress("UNUSED_EXPRESSION")
+            fotosMapaTick
+
             mapView.overlays.clear()
 
             rutaActiva?.let { ruta ->
@@ -819,7 +972,7 @@ private fun MapaPrincipalFullScreen(
                     mapView.overlays.add(
                         Polyline().apply {
                             setPoints(ruta.puntos)
-                            outlinePaint.color = AndroidColor.parseColor("#2979FF")
+                            outlinePaint.color = AndroidColor.parseColor("#2196F3")
                             outlinePaint.strokeWidth = 11f
                             outlinePaint.strokeCap = Paint.Cap.ROUND
                         }
@@ -836,25 +989,31 @@ private fun MapaPrincipalFullScreen(
                         icon = iconoUsuario
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                         setOnMarkerClickListener { marker, map ->
-                            map.controller.animateTo(puntoUsuario, 17.8, 900L)
+                            map.controller.animateTo(puntoUsuario, 17.5, 800L)
                             marker.showInfoWindow()
                             true
                         }
                     }
                 )
                 if (centrarTick != ultimoTickCentrado) {
-                    mapView.controller.animateTo(puntoUsuario, 17.8, 900L)
+                    mapView.controller.animateTo(puntoUsuario, 16.8, 800L)
                     ultimoTickCentrado = centrarTick
                 }
             }
 
+            if (centrarEnPunto != null && centrarEnPuntoTick != ultimoTickPunto) {
+                mapView.controller.animateTo(GeoPoint(centrarEnPunto.first, centrarEnPunto.second), 17.2, 800L)
+                ultimoTickPunto = centrarEnPuntoTick
+            }
+
             lugares.forEach { item ->
                 val esSel = item.lugar.id == lugarSeleccionadoId
+                val miniatura = item.portadaFotoId?.let { FotoMemoriaCache.obtener(it) }
                 mapView.overlays.add(
                     Marker(mapView).apply {
                         position = GeoPoint(item.lugar.latitud, item.lugar.longitud)
                         title = item.lugar.nombre
-                        icon = if (esSel) iconoPinSeleccionado else iconoPinNormal
+                        icon = crearDrawablePinLugar(context, miniatura, destacado = esSel)
                         setAnchor(0.32f, 0.90f)
                         setOnMarkerClickListener { _, _ ->
                             onPinClick(item.lugar.id)
@@ -888,56 +1047,80 @@ private fun crearDrawablePuntoUsuario(context: Context): BitmapDrawable {
     val canvas = Canvas(bitmap)
     val centro = size / 2f
 
-    canvas.drawCircle(centro, centro, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.argb(65, 26, 115, 232)
+    canvas.drawCircle(centro, centro, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.argb(70, 33, 150, 243)
     })
-    canvas.drawCircle(centro, centro, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    canvas.drawCircle(centro, centro, 17f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.WHITE
     })
-    canvas.drawCircle(centro, centro, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.parseColor("#1A73E8")
+    canvas.drawCircle(centro, centro, 12.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.parseColor("#2196F3")
     })
 
     return BitmapDrawable(context.resources, bitmap)
 }
 
-private fun crearDrawablePinLugar(context: Context, destacado: Boolean): BitmapDrawable {
-    val bitmap = Bitmap.createBitmap(180, 150, Bitmap.Config.ARGB_8888)
+// Pin oficial de la Guía 4.2.1 y 4.2.3: anillos #80D6FB, marcador #FF5D5D y fotografía real junto al pin
+private fun crearDrawablePinLugar(
+    context: Context,
+    miniatura: Bitmap?,
+    destacado: Boolean
+): BitmapDrawable {
+    val bitmap = Bitmap.createBitmap(186, 152, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    // Anillos en la base
+    // Anillos celestes (#80D6FB) en la base
     val anilloStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.parseColor("#0288D1")
+        color = AndroidColor.parseColor("#2196F3")
         style = Paint.Style.STROKE
-        strokeWidth = 3f
+        strokeWidth = 2.8f
     }
     canvas.drawOval(RectF(28f, 120f, 88f, 144f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.argb(65, 41, 182, 246)
+        color = AndroidColor.parseColor("#8880D6FB")
     })
     canvas.drawOval(RectF(28f, 120f, 88f, 144f), anilloStroke)
     canvas.drawOval(RectF(40f, 125f, 76f, 139f), anilloStroke)
 
-    // Tarjeta flotante de vista previa
-    val rectCard = RectF(68f, 12f, 168f, 84f)
-    canvas.drawRoundRect(RectF(71f, 15f, 171f, 87f), 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.argb(45, 0, 0, 0)
-    })
-    canvas.drawRoundRect(rectCard, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (destacado) AndroidColor.parseColor("#1E88E5") else AndroidColor.parseColor("#42A5F5")
-    })
-    canvas.drawRoundRect(RectF(68f, 56f, 168f, 84f), 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.parseColor("#81C784")
-    })
-    canvas.drawCircle(144f, 32f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.parseColor("#FFF59D")
-    })
-    canvas.drawRoundRect(rectCard, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE
-        style = Paint.Style.STROKE
-        strokeWidth = 5f
+    // Tarjeta flotante con la fotografía real del lugar (o vista estilizada si aún no tiene foto)
+    val rectCard = RectF(68f, 10f, 174f, 84f)
+    canvas.drawRoundRect(RectF(71f, 14f, 177f, 88f), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.argb(55, 0, 0, 0)
     })
 
-    // Pin rojo tipo gota
+    if (miniatura != null && miniatura.width > 0 && miniatura.height > 0) {
+        val shader = BitmapShader(miniatura, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        val scale = maxOf(
+            rectCard.width() / miniatura.width.toFloat(),
+            rectCard.height() / miniatura.height.toFloat()
+        )
+        val dx = rectCard.left + (rectCard.width() - miniatura.width * scale) * 0.5f
+        val dy = rectCard.top + (rectCard.height() - miniatura.height * scale) * 0.5f
+        shader.setLocalMatrix(Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(dx, dy)
+        })
+        canvas.drawRoundRect(rectCard, 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.shader = shader
+        })
+    } else {
+        canvas.drawRoundRect(rectCard, 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (destacado) AndroidColor.parseColor("#4B81C8") else AndroidColor.parseColor("#6BA5E7")
+        })
+        canvas.drawRoundRect(RectF(68f, 56f, 174f, 84f), 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.parseColor("#7CB342")
+        })
+        canvas.drawCircle(148f, 30f, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.parseColor("#FFF59D")
+        })
+    }
+
+    canvas.drawRoundRect(rectCard, 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (destacado) AndroidColor.parseColor("#4B81C8") else AndroidColor.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 4.5f
+    })
+
+    // Pin coral/rojo (#FF5D5D) con contorno oscuro/blanco estilo Guía 4.2.3
     val pinPath = Path().apply {
         moveTo(58f, 130f)
         cubicTo(58f, 114f, 36f, 96f, 36f, 76f)
@@ -946,14 +1129,14 @@ private fun crearDrawablePinLugar(context: Context, destacado: Boolean): BitmapD
         close()
     }
     canvas.drawPath(pinPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (destacado) AndroidColor.parseColor("#D32F2F") else AndroidColor.parseColor("#E53935")
+        color = if (destacado) AndroidColor.parseColor("#E53935") else AndroidColor.parseColor("#FF5D5D")
     })
     canvas.drawPath(pinPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE
+        color = AndroidColor.parseColor("#263238")
         style = Paint.Style.STROKE
-        strokeWidth = 3f
+        strokeWidth = 2.6f
     })
-    canvas.drawCircle(58f, 76f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    canvas.drawCircle(58f, 76f, 7.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.WHITE
     })
 

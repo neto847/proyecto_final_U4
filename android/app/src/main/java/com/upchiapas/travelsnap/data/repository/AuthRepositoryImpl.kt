@@ -2,6 +2,7 @@ package com.upchiapas.travelsnap.data.repository
 
 import com.upchiapas.travelsnap.data.local.LugarDao
 import com.upchiapas.travelsnap.data.remote.ApiService
+import com.upchiapas.travelsnap.data.remote.dto.ActualizarPerfilRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.LoginRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.RegistroRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.toDomain
@@ -50,7 +51,31 @@ class AuthRepositoryImpl @Inject constructor(
         // primero se quita el dispositivo, todavia hay token para hablar con la API
         dispositivo.quitar()
         sesion.limpiar()
-        // los lugares guardados en el telefono tambien se borran
-        lugarDao.borrarTodos()
+    }
+
+    override suspend fun obtenerPerfil(): Resultado<Usuario> {
+        val r = llamarApi { api.miPerfil() }
+        return when (r) {
+            is Resultado.Exito -> Resultado.Exito(r.dato.toDomain())
+            is Resultado.Error -> r
+        }
+    }
+
+    override suspend fun actualizarNombre(nombre: String): Resultado<Usuario> {
+        val r = llamarApi { api.actualizarPerfil(ActualizarPerfilRequestDto(nombre)) }
+        return when (r) {
+            is Resultado.Exito -> Resultado.Exito(r.dato.toDomain())
+            is Resultado.Error -> r
+        }
+    }
+
+    override suspend fun eliminarCuenta(): Resultado<Unit> {
+        dispositivo.quitar()
+        val r = llamarApi { api.eliminarCuenta() }
+        if (r is Resultado.Exito) {
+            sesion.limpiar()
+            lugarDao.borrarTodos()
+        }
+        return r
     }
 }

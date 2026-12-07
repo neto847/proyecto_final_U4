@@ -1,25 +1,13 @@
 // Comentarios, calificaciones y favoritos de los lugares.
 // Se monta antes que /places para que leer comentarios y promedio sea publico (invitados).
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const db = require('../db');
-const { verificarToken } = require('../auth');
+const { verificarToken, usuarioOpcional } = require('../auth');
 
 const router = express.Router();
 
 function existeLugar(id) {
   return db.prepare('SELECT id FROM lugares WHERE id = ?').get(id);
-}
-
-// si mandan token valido se sabe quien es; si no, sigue como invitado
-function usuarioOpcional(req) {
-  const [tipo, token] = (req.headers.authorization || '').split(' ');
-  if (tipo !== 'Bearer' || !token) return null;
-  try {
-    return jwt.verify(token, process.env.JWT_SECRET || 'clave-solo-para-desarrollo');
-  } catch (e) {
-    return null;
-  }
 }
 
 function resumenCalificacion(lugarId, usuarioId) {

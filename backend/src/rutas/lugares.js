@@ -1,7 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const db = require('../db');
-const { verificarToken, soloRol } = require('../auth');
+const { verificarToken, soloRol, usuarioOpcional } = require('../auth');
 const { avisarLugarNuevo } = require('../push');
 
 const router = express.Router();
@@ -26,21 +26,27 @@ function coordenadasValidas(lat, lon) {
 }
 
 function buscarLugar(id) {
-  return db.prepare('SELECT * FROM lugares WHERE id = ?').get(id);
+  return db.prepare(`
+    SELECT l.*,
+      (SELECT f.id FROM fotos f WHERE f.lugar_id = l.id ORDER BY f.id DESC LIMIT 1) AS portada_foto_id
+    FROM lugares l WHERE l.id = ?
+  `).get(id);
 }
 
-router.use(verificarToken);
-
-// GET /places?q=texto
+// GET /places?q=texto  (publico: permite explorar como invitado)
 router.get('/', (req, res) => {
   const q = '%' + (req.query.q || '') + '%';
-  const lugares = db.prepare(
-    'SELECT * FROM lugares WHERE nombre LIKE ? ORDER BY id DESC'
-  ).all(q);
+  const lugares = db.prepare(`
+    SELECT l.*,
+      (SELECT f.id FROM fotos f WHERE f.lugar_id = l.id ORDER BY f.id DESC LIMIT 1) AS portada_foto_id
+    FROM lugares l
+    WHERE l.nombre LIKE ?
+    ORDER BY l.id DESC
+  `).all(q);
   res.json(lugares);
 });
 
-// GET /places/:id
+// GET /places/:id  (publico)
 router.get('/:id', (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
@@ -48,7 +54,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /places  (solo guia)
-router.post('/', soloRol('guia'), async (req, res) => {
+router.post('/', verificarToken, soloRol('guia'), async (req, res) => {
   const { nombre, descripcion, latitud, longitud } = req.body || {};
   if (!nombre || !descripcion) {
     return res.status(400).json({ error: 'Faltan nombre o descripcion' });
@@ -69,7 +75,7 @@ router.post('/', soloRol('guia'), async (req, res) => {
 });
 
 // PUT /places/:id  (solo el guia dueno)
-router.put('/:id', soloRol('guia'), (req, res) => {
+router.put('/:id', verificarToken, soloRol('guia'), (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
   if (lugar.guia_id !== req.usuario.id) {
@@ -90,7 +96,7 @@ router.put('/:id', soloRol('guia'), (req, res) => {
 });
 
 // DELETE /places/:id  (solo el guia dueno)
-router.delete('/:id', soloRol('guia'), (req, res) => {
+router.delete('/:id', verificarToken, soloRol('guia'), (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
   if (lugar.guia_id !== req.usuario.id) {
@@ -105,8 +111,8 @@ router.delete('/:id', soloRol('guia'), (req, res) => {
   res.status(204).end();
 });
 
-// POST /places/:id/checkin  (cualquier usuario)
-router.post('/:id/checkin', (req, res) => {
+// POST /places/:id/checkin  (con sesion)
+router.post('/:id/checkin', verificarToken, (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
 
@@ -132,17 +138,34 @@ router.post('/:id/checkin', (req, res) => {
   res.status(201).json({ mensaje: 'Check-in registrado', distancia: metros });
 });
 
-// GET /places/:id/photos  -> mis fotos de este lugar
+// GET /places/:id/photos  -> fotos publicas del lugar (o ?mias=1 para solo las del usuario)
 router.get('/:id/photos', (req, res) => {
-  const fotos = db.prepare(
-    'SELECT id, lugar_id, latitud, longitud, fecha FROM fotos WHERE lugar_id = ? AND usuario_id = ? ORDER BY id DESC'
-  ).all(req.params.id, req.usuario.id);
-  // url relativa para que la app arme la direccion completa
+  const lugar = buscarLugar(req.params.id);
+  if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
+
+  if (req.query.mias === '1') {
+    const usuario = usuarioOpcional(req);
+    if (!usuario) return res.status(401).json({ error: 'Falta el token' });
+    const mias = db.prepare(`
+      SELECT f.id, f.lugar_id, f.usuario_id, u.nombre AS autor, f.latitud, f.longitud, f.fecha
+      FROM fotos f JOIN usuarios u ON u.id = f.usuario_id
+      WHERE f.lugar_id = ? AND f.usuario_id = ?
+      ORDER BY f.id DESC
+    `).all(req.params.id, usuario.id);
+    return res.json(mias.map((f) => ({ ...f, url: '/photos/' + f.id + '/image' })));
+  }
+
+  const fotos = db.prepare(`
+    SELECT f.id, f.lugar_id, f.usuario_id, u.nombre AS autor, f.latitud, f.longitud, f.fecha
+    FROM fotos f JOIN usuarios u ON u.id = f.usuario_id
+    WHERE f.lugar_id = ?
+    ORDER BY f.id DESC
+  `).all(req.params.id);
   res.json(fotos.map((f) => ({ ...f, url: '/photos/' + f.id + '/image' })));
 });
 
 // POST /places/:id/photos  (con check-in) campo "foto"
-router.post('/:id/photos', subir.single('foto'), (req, res) => {
+router.post('/:id/photos', verificarToken, subir.single('foto'), (req, res) => {
   const lugar = buscarLugar(req.params.id);
   if (!lugar) return res.status(404).json({ error: 'Lugar no encontrado' });
 

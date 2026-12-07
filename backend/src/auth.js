@@ -36,4 +36,16 @@ function soloRol(rol) {
   };
 }
 
-module.exports = { crearToken, verificarToken, soloRol };
+// Lee el usuario si envia token valido; si no, regresa null (modo invitado)
+function usuarioOpcional(req) {
+  const header = req.headers.authorization || '';
+  const [tipo, token] = header.split(' ');
+  if (tipo !== 'Bearer' || !token) return null;
+  try {
+    return jwt.verify(token, SECRET);
+  } catch (e) {
+    return null;
+  }
+}
+
+module.exports = { crearToken, verificarToken, soloRol, usuarioOpcional };

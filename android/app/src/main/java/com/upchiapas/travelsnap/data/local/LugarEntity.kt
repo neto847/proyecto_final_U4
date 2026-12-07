@@ -11,5 +11,6 @@ data class LugarEntity(
     val descripcion: String,
     val latitud: Double,
     val longitud: Double,
-    val guiaId: Int
+    val guiaId: Int,
+    val portadaFotoId: Int? = null
 )

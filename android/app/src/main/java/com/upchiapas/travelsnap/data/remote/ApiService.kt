@@ -1,5 +1,6 @@
 package com.upchiapas.travelsnap.data.remote
 
+import com.upchiapas.travelsnap.data.remote.dto.ActualizarPerfilRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.ContactoRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.LoginRequestDto
 import com.upchiapas.travelsnap.data.remote.dto.LoginResponseDto
@@ -44,6 +45,15 @@ interface ApiService {
     @GET("users/me")
     suspend fun miPerfil(): UsuarioDto
 
+    @PUT("users/me")
+    suspend fun actualizarPerfil(@Body datos: ActualizarPerfilRequestDto): UsuarioDto
+
+    @DELETE("users/me")
+    suspend fun eliminarCuenta()
+
+    @GET("users/me/photos")
+    suspend fun todasMisFotos(): List<FotoDto>
+
     @GET("places")
     suspend fun lugares(): List<LugarDto>
 
@@ -60,6 +70,9 @@ interface ApiService {
     suspend fun checkin(@Path("id") id: Int, @Body datos: CheckinRequestDto): CheckinResponseDto
 
     @GET("places/{id}/photos")
+    suspend fun fotosDelLugar(@Path("id") id: Int): List<FotoDto>
+
+    @GET("places/{id}/photos?mias=1")
     suspend fun fotos(@Path("id") id: Int): List<FotoDto>
 
     @Multipart
